@@ -86,7 +86,7 @@ A plain request works the way it always does. For the harness's procedures (plan
 | Get a review of your changes | `/jvillegasd-mode review` |
 | Publish the work as a pull request | `/jvillegasd-mode open a PR` |
 | Clean up after you merge a PR | `/land`, or `/land merge` to have the agent merge for you; name PRs (`/land merge 19 20`, `/land merge stack 23`) to land ones not checked out here |
-| Clear out old worktrees and branches | `/cleanup` |
+| Clear out old worktrees, branches, task documents, and session Docker leftovers | `/cleanup` |
 
 The [workflow guide](docs/workflow.md) lists every skill and when to reach for it.
 
