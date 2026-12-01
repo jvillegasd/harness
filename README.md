@@ -86,7 +86,7 @@ A plain request works the way it always does. For the harness's procedures (plan
 | Get a review of your changes | `/jvillegasd-mode review` |
 | Publish the work as a pull request | `/jvillegasd-mode open a PR` |
 | Clean up after you merge a PR | `/land`, or `/land merge` to have the agent merge for you; name PRs (`/land merge 19 20`, `/land merge stack 23`) to land ones not checked out here |
-| Clear out old worktrees and branches | `/cleanup` |
+| Clear out old worktrees, branches, task documents, and session Docker leftovers | `/cleanup` |
 
 The [workflow guide](docs/workflow.md) lists every skill and when to reach for it.
 
@@ -304,7 +304,7 @@ The [command-line reference](docs/cli.md) explains each one. `harness <command> 
 | Path | What it holds |
 | --- | --- |
 | `FLOOR.md` | The rules every client follows on every turn |
-| `GLOSSARY.md`, `docs/adr/` | The harness's terms, and the decisions behind its design |
+| `GLOSSARY.md` | The harness's terms |
 | `cmd/harness/`, `internal/` | The `harness` command and its code |
 | `skills/` | The skills, grouped by purpose |
 | `clients/`, `roles/` | Client settings and role definitions |
