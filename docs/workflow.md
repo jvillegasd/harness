@@ -33,7 +33,6 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | A formal check may be out of date after merges or refactors | `/maintain-formal-verification-skill` |
 | A state machine needs model checking | `/statechart` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
-| A frontend needs design, critique, or polish work (also called by the design playbook) | `impeccable` |
 | Motion to build, review, audit, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |
 | UI craft, mobile web feel, worst-case data, or picking a UI library | `/emil-design-eng`, `/apple-design`, `/mobile-native`, `/break-ui`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
 | Swift code to write, review, or migrate | `/write-swift` |
@@ -84,6 +83,9 @@ The agent picks the playbook from the task:
 | Whether a skill, prompt, or instruction change changes agent behavior | Eval playbook (changes no tracked file) |
 | A runtime symptom or a captured profile to diagnose, with no fix | Forensics playbook (read-only) |
 | A shape or interface to choose, with no precedent | Design playbook |
+| A new piece of UI to take from idea to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
+| An existing app's motion feels off | Fix an existing app playbook (Emil Kowalski's workflow) |
+| A drawer, sheet, swipe, or web app that should feel native on a phone | Build for mobile playbook (Emil Kowalski's workflow) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | `writing-for-agents`, then the repository's checks |
 | A prototype, spike, or mock-up | `proto`'s steps |
 | A plan before anything is built, or tickets from a brief, findings, or a request | `epic`'s steps |
