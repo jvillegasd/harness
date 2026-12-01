@@ -34,6 +34,9 @@ jvillegasd-mode lasts the conversation. "New task" means match again from step 1
 | One metric to climb toward a target over many attempts | [hillclimb](playbooks/hillclimb.md) |
 | A runtime symptom or a captured profile to diagnose, with no fix requested | [forensics](playbooks/forensics.md) |
 | A shape or interface to choose, with no precedent | [design](playbooks/design.md) |
+| A new piece of UI (a menu, a component, a screen) to take from idea to ship | [new UI](playbooks/new-ui.md) |
+| An existing app's motion feels off, or a motion pass over an app or an area | [motion pass](playbooks/motion-pass.md) |
+| A touch interaction (a drawer, a sheet, a swipeable card) or a web app that should feel native on a phone | [mobile UI](playbooks/mobile-ui.md) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | Make the change with `writing-for-agents`, run the repository's checks, then Finish |
 | A prototype, spike, or mock-up | `proto`'s steps |
 | A plan for a change, before anything is built, or tickets from research findings or a request | `epic`'s steps, then `build`'s, unless the human asked only for the plan |
@@ -46,7 +49,7 @@ jvillegasd-mode lasts the conversation. "New task" means match again from step 1
 | Resume or pick up earlier work | `checkpoint`'s Resume, then continue the playbook and step it recorded, or match what is left |
 | Large, multi-part, or none of the above | [you-got-this](playbooks/you-got-this.md) |
 
-A bug that is a slowdown with a number, and a one-off speedup, are perf issue, while a target reached over many measured attempts is hillclimb. A single ticket or a plain request to change behavior matches its kind's row (bug fix, feature, refactor), whose playbook runs `build` on one slice. New behavior that needs several pull requests is an epic, not the feature row. When the task fits two rows, take the narrower one, and you-got-this only when no narrower row covers it.
+A bug that is a slowdown with a number, and a one-off speedup, are perf issue, while a target reached over many measured attempts is hillclimb. A single ticket or a plain request to change behavior matches its kind's row (bug fix, feature, refactor), whose playbook runs `build` on one slice. New behavior that needs several pull requests is an epic, not the feature row. A new piece of UI matches new UI, and a touch interaction matches mobile UI, rather than feature; a shape to choose with no UI matches design, and dropped frames with a number to move match perf issue. When the task fits two rows, take the narrower one, and you-got-this only when no narrower row covers it.
 
 A row that names a skill runs that skill's steps as the playbook: they go into the todo list like any playbook's, and jvillegasd-mode adds only its triggers and reply. `epic` and `build` are guarded so the model never starts them on its own; the human's `/jvillegasd-mode` request is what starts them, and it covers an epic continuing into `build`.
 
