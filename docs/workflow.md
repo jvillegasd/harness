@@ -23,7 +23,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | Any task you want run to a playbook: plan, build, review, ship, diagnose, measure | `/jvillegasd-mode <task>` |
 | A fuzzy idea needs decisions, recorded as ADRs and glossary terms | `/grill-with-docs` |
 | A merged pull request needs its lifecycle closed, or you want the agent to merge | `/land` |
-| Old worktrees, branches, and review scratch pile up | `/cleanup` |
+| Old worktrees, branches, review scratch, task documents, and session Docker containers pile up | `/cleanup` |
 | A repository needs its tracker and critical paths configured | `/setup-harness` |
 | Agents keep repeating the same mistakes in a repository | `/correct` |
 | A diff or files carry narration, dead code in comments, or workaround excuses (`open-pr` also runs it on every PR's diff) | `/no-comments` |
@@ -199,7 +199,7 @@ Publishing a PR never allows merging. You merge, then run `/land` to clean up.
 
 `/land` asks [`harness land check`](cli.md#land-commands) whether each PR can land and stops on anything it holds. On `/land merge`, it merges through `harness land merge`, which checks the PR again and refuses to merge if its head moved or a GitHub gate holds it, such as a red or pending required check. A hold only you can clear, such as a `FAIL` review verdict, goes ahead only after you accept that hold by name. The merge never deletes the branch, and `/land` counts it done only once GitHub reports the PR merged. After the merge, `harness land finish` updates the default branch and removes the branch, worktree, and review scratch, and `harness land repair` moves a PR of yours that was stacked on a squash-merged one onto the default branch. On a PR someone else wrote, it merges and cleans up your side only: their remote branch stays, and a PR of theirs stacked on it is reported for them to rebase.
 
-`/land` cleans up the PR it lands. For everything else that piles up (a PR someone merged on GitHub, an abandoned branch, a run that died), run `/cleanup`. It lists every worktree with what removing it would delete, and removes only the ones you name.
+`/land` cleans up the PR it lands. For everything else that piles up (a PR someone merged on GitHub, an abandoned branch, a run that died), run `/cleanup`. It lists every worktree with what removing it would delete, the untracked task documents, epics, and ticket drafts whose work landed, and the Docker containers and volumes this repository's sessions started, and removes only the ones you name.
 
 The agent brings important decisions back to you. Small choices that are easy to undo do not need your approval each time.
 
