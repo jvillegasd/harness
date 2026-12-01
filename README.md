@@ -304,7 +304,7 @@ The [command-line reference](docs/cli.md) explains each one. `harness <command> 
 | Path | What it holds |
 | --- | --- |
 | `FLOOR.md` | The rules every client follows on every turn |
-| `GLOSSARY.md`, `docs/adr/` | The harness's terms, and the decisions behind its design |
+| `GLOSSARY.md` | The harness's terms |
 | `cmd/harness/`, `internal/` | The `harness` command and its code |
 | `skills/` | The skills, grouped by purpose |
 | `clients/`, `roles/` | Client settings and role definitions |
