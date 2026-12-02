@@ -62,6 +62,7 @@
     "domain-modeling": "name-only",
     "emil-design-eng": "user-invocable-only",
     "find-animation-opportunities": "user-invocable-only",
+    "fix-layout-shift": "user-invocable-only",
     "gestures": "user-invocable-only",
     "grilling": "name-only",
     "improve-animations": "user-invocable-only",
