@@ -1,2 +1,5 @@
 # Upstream Windows launchers in locked skill bodies keep their CRLF line endings, which the lock hashes.
 skills/*/*/scripts/*.cmd -whitespace
+
+# Preserve whitespace in Modern Web Guidance's upstream Markdown for the skill lock.
+skills/design/modern-web-guidance/** whitespace=-blank-at-eol,-blank-at-eof

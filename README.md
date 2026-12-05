@@ -284,6 +284,8 @@ harness skills verify
 
 Read the upstream changes before you commit them. An install does not update locked skills. The [command-line reference](docs/cli.md#skill-commands) covers each command.
 
+The `modern-web-guidance` skill includes unmodified guides from GoogleChrome and the Modern Web Guidance contributors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The upstream project lists its additional credits. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance#license)
+
 ## Commands the skills run
 
 Many skill steps are `harness` commands rather than written instructions, so they behave the same every time. You can run them yourself to see what an agent saw:

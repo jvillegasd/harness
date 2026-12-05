@@ -1368,36 +1368,13 @@ func TestSkillOverridesKeepTheUsersOwn(t *testing.T) {
 	if got["mine"] != "off" || got["tdd"] != "on" || got["animate"] != "user-invocable-only" || got["grilling"] != "name-only" {
 		t.Errorf("skillOverrides after install = %v", got)
 	}
+	if got["modern-web-guidance"] != "user-invocable-only" {
+		t.Errorf("modern-web-guidance override after install = %q, want user-invocable-only", got["modern-web-guidance"])
+	}
 	ok(t, runInstaller(t, base, "settings"), "reinstall")
 	ok(t, runUninstaller(t, base, "settings", "--yes"), "uninstall")
 	if got := overrides(); len(got) != 2 || got["mine"] != "off" || got["tdd"] != "on" {
 		t.Errorf("skillOverrides after uninstall = %v, want only the user's own", got)
-	}
-}
-
-func TestRetiredSkillOverridesAreDroppedUnlessTheUserChangedThem(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		value string
-		kept  bool
-	}{{"user-invocable-only", false}, {"on", true}} {
-		base := sandbox(t)
-		settings := filepath.Join(base, "home", ".claude", "settings.json")
-		writeMode(t, settings, `{"skillOverrides": {"mine": "off", "modern-web-guidance": "`+tc.value+`"}}`+"\n", 0o644)
-		ok(t, runInstaller(t, base, "settings"), "install")
-		var got struct {
-			SkillOverrides map[string]string `json:"skillOverrides"`
-		}
-		if err := json.Unmarshal([]byte(readFile(t, settings)), &got); err != nil {
-			t.Fatal(err)
-		}
-		value, present := got.SkillOverrides["modern-web-guidance"]
-		if present != tc.kept || tc.kept && value != tc.value {
-			t.Errorf("modern-web-guidance seeded as %q: after install present=%v value=%q, want present=%v", tc.value, present, value, tc.kept)
-		}
-		if got.SkillOverrides["mine"] != "off" {
-			t.Errorf("install dropped the user's own override: %v", got.SkillOverrides)
-		}
 	}
 }
 
