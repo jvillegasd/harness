@@ -253,7 +253,7 @@ It prints one JSON verdict per PR. The fields you will read most:
 | Field | Meaning |
 | --- | --- |
 | `lane` | `open` (it can be merged), `merged` (clean up after it), or `stop` |
-| `holds` | Every reason not to merge, including a PR of yours whose description has no change map (no `Tiers:` line). Empty means the gates passed. For a merged PR, what the merge skipped |
+| `holds` | Every reason not to merge, including a PR of yours whose description has no change map (no `Tiers:` line counting all five tiers). Empty means the gates passed. For a merged PR, what the merge skipped |
 | `mode` | `local` when this checkout is the PR's head, `fork` for a PR from another repository, otherwise `remote` |
 | `mine` | Whether you wrote the PR. `/land` deletes the remote branch, and rebases a PR stacked on it, only when it is yours |
 | `review` | Whether a review is required, the PR's latest verdict (its result, link, and reviewed commit), and whether it still covers the head |

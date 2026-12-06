@@ -54,7 +54,7 @@ func TestLandCheckCommand(t *testing.T) {
 "api --paginate") echo "[]";;
 "pr list") echo '[]';;
 `
-	view := `"pr view") echo '{"number":7,"state":"MERGED","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: tests-docs 1"}';;` + "\n"
+	view := `"pr view") echo '{"number":7,"state":"MERGED","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0"}';;` + "\n"
 	r := ok(t, run(forge+view, "land", "check"), "land check")
 	var checks []struct {
 		Number           int
@@ -85,7 +85,7 @@ func TestLandFinishCommand(t *testing.T) {
 	if r := run(forge, "land", "sync"); r.code != 0 || !strings.Contains(r.stdout, "main") {
 		t.Errorf("sync exited %d: %s %s", r.code, r.stdout, r.stderr)
 	}
-	open := forge + `"pr view") echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: tests-docs 1"}';;` + "\n"
+	open := forge + `"pr view") echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0"}';;` + "\n"
 	r := run(open, "land", "finish", "7")
 	if r.code != 1 || !strings.Contains(r.stderr, "not merged") || r.stdout != "" {
 		t.Errorf("finish of an open pull request exited %d: %q %q", r.code, r.stdout, r.stderr)
@@ -104,7 +104,7 @@ func TestLandRepairCommand(t *testing.T) {
 	forge := `"repo view") echo '{"defaultBranchRef":{"name":"main"}}';;
 "api user") echo me;;
 "api --paginate") echo "[]";;
-"pr view") if [ "$3" = 7 ]; then echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"x","author":{"login":"someone"}}'; else echo '{"number":6,"state":"MERGED","headRefName":"x","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: tests-docs 1"}'; fi;;
+"pr view") if [ "$3" = 7 ]; then echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"x","author":{"login":"someone"}}'; else echo '{"number":6,"state":"MERGED","headRefName":"x","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0"}'; fi;;
 `
 	if r := run(forge, "land", "repair", "7", "--landed", "6"); r.code != 1 || !strings.Contains(r.stderr, "someone") || r.stdout != "" {
 		t.Errorf("someone else's dependent exited %d: %q %q", r.code, r.stdout, r.stderr)
@@ -121,7 +121,7 @@ func TestLandMergeCommand(t *testing.T) {
 	}
 	forge := `"pr merge") echo "$*" > '` + marker + `';;
 "api --paginate") echo "[]";;
-"pr view") if [ -f '` + marker + `' ]; then echo '{"state":"MERGED","mergeCommit":{"oid":"abc123"}}'; else echo '{"number":7,"title":"docs","state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: tests-docs 1","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}'; fi;;
+"pr view") if [ -f '` + marker + `' ]; then echo '{"state":"MERGED","mergeCommit":{"oid":"abc123"}}'; else echo '{"number":7,"title":"docs","state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}'; fi;;
 ` + prForge(head, `[{"name":"ci","bucket":"pass"}]`)
 
 	if r := run(forge, "land", "merge", "7", "--head", "0000000", "--body-file", body); r.code != 1 || !strings.Contains(r.stderr, "not the checked") {

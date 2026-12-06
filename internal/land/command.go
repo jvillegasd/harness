@@ -137,7 +137,7 @@ Each verdict carries:
   worktrees   other checkouts holding the head branch, which stay
   dependents  open pull requests based on its head, each with its own mine
   holds       every reason not to merge, including a pull request you wrote
-              whose description has no change map (no Tiers: line). Empty
+              whose description has no change map (no Tiers: line with all five counts). Empty
               means the gates passed. On the merged lane these are what the
               merge skipped
   notes       findings that hold nothing

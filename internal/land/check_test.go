@@ -419,6 +419,8 @@ func TestChangeMapRequired(t *testing.T) {
 	p := f.open(1, "docs", "main", map[string]string{"README.md": "more\n"})
 	p.Body = "## Why\n\nmore docs\n"
 	holds(t, f.one(1), "no change map")
+	p.Body = "Tiers:\n"
+	holds(t, f.one(1), "no change map")
 
 	p.Author.Login = "coworker"
 	holds(t, f.one(1))
