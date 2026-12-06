@@ -319,6 +319,9 @@ func (e Env) check(root string, p pull, def, me string, merge bool, after int) (
 	if err := e.review(root, p, &c, baseRef); err != nil {
 		return c, err
 	}
+	if c.Mine && !mapRe.MatchString(p.Body) {
+		hold("its description has no change map (no `Tiers: critical N, behavioral N, structural N, tests-docs N, mechanical N` line): run `change-map` and refresh the description")
+	}
 	if !p.IsCrossRepository {
 		var deps []struct {
 			Number            int
@@ -429,6 +432,7 @@ func (e Env) gates(p pull, c *Check, def string) {
 var (
 	tiersRe = regexp.MustCompile(`(?m)^Tiers:.*$`)
 	tierRe  = regexp.MustCompile(`(critical|behavioral|structural)\s+[1-9]`)
+	mapRe   = regexp.MustCompile(`(?m)^Tiers: critical \d+, behavioral \d+, structural \d+, tests-docs \d+, mechanical \d+`)
 )
 
 func (e Env) review(root string, p pull, c *Check, baseRef string) error {

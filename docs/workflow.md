@@ -102,7 +102,7 @@ When a row names a skill, jvillegasd-mode runs that skill's own steps. It adds i
 
 How each kind of task ends:
 
-- **A code change** ends with a change summary (`change-map`), a review at your review level, and `open-pr`, unless you said to keep it local.
+- **A change** of any size ends with a change summary (`change-map`), which is never skipped, a review at your review level, and `open-pr`, unless you said to keep it local.
 - **An investigation, a review, or an epic** hand the result back to you.
 - **A design** picks a shape, then continues as a feature or a refactor.
 - **An epic** continues into `build`, unless you asked only for the plan.

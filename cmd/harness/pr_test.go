@@ -56,7 +56,7 @@ func prForge(head, checks string) string {
 "api user") echo me;;
 "api --paginate") echo "[]";;
 "pr list") echo '[]';;
-"pr view") echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}';;
+"pr view") echo '{"number":7,"state":"OPEN","headRefName":"` + branch + `","headRefOid":"` + head + `","baseRefName":"main","author":{"login":"me"},"body":"Tiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}';;
 "pr checks") echo '` + checks + `';;
 "api graphql") echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}';;
 `
