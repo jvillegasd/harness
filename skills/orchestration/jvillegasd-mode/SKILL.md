@@ -16,7 +16,7 @@ Task: $ARGUMENTS
 1. Restate the human's goal in a line, and the smallest change you expect to meet it. When the evidence rules out the change they asked for, show it and stop.
 2. When the request grants a step-away ("autopilot", "I'm stepping away", "going to bed, keep going"), read [autopilot](playbooks/autopilot.md) now; it frames the run before anything else.
 3. Size the work, then match it to one row of the matcher and read that playbook. A **task** is one pull request (a bug, a ticket, a small change), and matches its kind's row. An **epic** is several slices of one behavior, each its own pull request, and matches the plan row: `epic`, then `build`. Pick the smallest size that fits. Larger work, such as a whole app, matches you-got-this. The rigor scales with the size; the lifecycle (understand, plan, build, verify, review, deliver, address feedback) does not change.
-4. Copy every step of the playbook into the todo list verbatim, before any task-specific item. A step you will not take stays in the list as `skip: <reason>`, so the human sees what was left out and why.
+4. Copy every step of the playbook into the todo list verbatim, before any task-specific item. A step you will not take stays in the list as `skip: <reason>`, so the human sees what was left out and why. Finish's `change-map` is never skipped.
 5. When the work has a task document (`checkpoint`), record the playbook and step there as `checkpoint` describes, so a compaction resumes the same step.
 
 jvillegasd-mode lasts the conversation. "New task" means match again from step 1, and "stop jvillegasd-mode" ends it.
@@ -113,7 +113,7 @@ Each entry is when it applies, then the rule.
 
 A playbook's Finish step is these, each its own item in the todo list:
 
-1. Run `change-map`.
+1. Run `change-map`, never `skip:`. No size, tier, or kind of change exempts it, a one-line docs fix included; when nothing changed, its empty result is the map.
 2. Run `review` at the level `harness review level` reports.
 3. Run `open-pr`, unless the human said to keep the work local.
 4. In a full run, land the pull requests as Stack or full describes.

@@ -253,7 +253,7 @@ It prints one JSON verdict per PR. The fields you will read most:
 | Field | Meaning |
 | --- | --- |
 | `lane` | `open` (it can be merged), `merged` (clean up after it), or `stop` |
-| `holds` | Every reason not to merge. Empty means the gates passed. For a merged PR, what the merge skipped |
+| `holds` | Every reason not to merge, including a PR of yours whose description has no change map (no `Tiers:` line). Empty means the gates passed. For a merged PR, what the merge skipped |
 | `mode` | `local` when this checkout is the PR's head, `fork` for a PR from another repository, otherwise `remote` |
 | `mine` | Whether you wrote the PR. `/land` deletes the remote branch, and rebases a PR stacked on it, only when it is yours |
 | `review` | Whether a review is required, the PR's latest verdict (its result, link, and reviewed commit), and whether it still covers the head |
@@ -306,7 +306,7 @@ It prints a JSON verdict per PR with the same holds, review coverage, and run-as
 | 4 | An unresolved review thread |
 | 5 | A failing required check |
 | 6 | A pending required check, or mergeability GitHub is still computing |
-| 7 | Any other hold, such as a draft, a missing approval, a review or run-as-user verdict that is not current, or a `FAIL` verdict |
+| 7 | Any other hold, such as a draft, a missing change map, a missing approval, a review or run-as-user verdict that is not current, or a `FAIL` verdict |
 | 8 | `--watch` timed out (default 30 minutes) |
 
 `harness pr threads reply <pr> <thread id> --body-file <file>` posts a file's exact text as a reply, and `harness pr threads resolve <pr> <thread id>...` resolves threads. Both write to GitHub, so agents run them only under the authority they already have for that PR.

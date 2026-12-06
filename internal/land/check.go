@@ -319,6 +319,9 @@ func (e Env) check(root string, p pull, def, me string, merge bool, after int) (
 	if err := e.review(root, p, &c, baseRef); err != nil {
 		return c, err
 	}
+	if c.Mine && !tiersRe.MatchString(p.Body) {
+		hold("its description has no change map (no `Tiers:` line): run `change-map` and refresh the description")
+	}
 	if !p.IsCrossRepository {
 		var deps []struct {
 			Number            int

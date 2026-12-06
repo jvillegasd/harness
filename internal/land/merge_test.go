@@ -25,7 +25,7 @@ func (f *fixture) merges() int {
 func TestMerge(t *testing.T) {
 	f := setup(t)
 	p := f.open(1, "docs", "main", map[string]string{"README.md": "more\n"})
-	p.Title, p.Body = "docs: more", "## Why\n\nmore\n\n## Tradeoffs\n\n- a over b: b is slower\n\n## Evidence\n\n- ran\n"
+	p.Title, p.Body = "docs: more", "## Why\n\nmore\n\nTiers: tests-docs 1\n\n## Tradeoffs\n\n- a over b: b is slower\n\n## Evidence\n\n- ran\n"
 
 	m, err := f.merge(1, p.HeadRefOid, "Adds more docs.\n", false)
 	if err != nil || m.State != "MERGED" || m.MergeCommit != "abc123" {

@@ -86,7 +86,7 @@ func (f *fixture) open(number int, branch, base string, files map[string]string)
 	f.t.Helper()
 	f.git(f.dir, "switch", "-q", "-c", branch, base)
 	f.commit(files)
-	p := &pull{Number: number, State: "OPEN", HeadRefName: branch, BaseRefName: base, Mergeable: "MERGEABLE", MergeStateStatus: "CLEAN"}
+	p := &pull{Number: number, State: "OPEN", HeadRefName: branch, BaseRefName: base, Mergeable: "MERGEABLE", MergeStateStatus: "CLEAN", Body: "Tiers: critical 0, behavioral 0, structural 0, tests-docs 0, mechanical 0\n"}
 	p.Author.Login = "me"
 	f.pulls[number] = p
 	f.push(p)
@@ -412,6 +412,20 @@ func TestReviewRequirement(t *testing.T) {
 		t.Errorf("a pull request merged with a merge commit got %+v", c.Review)
 	}
 	holds(t, c, "required review never ran")
+}
+
+func TestChangeMapRequired(t *testing.T) {
+	f := setup(t)
+	p := f.open(1, "docs", "main", map[string]string{"README.md": "more\n"})
+	p.Body = "## Why\n\nmore docs\n"
+	holds(t, f.one(1), "no change map")
+
+	p.Author.Login = "coworker"
+	holds(t, f.one(1))
+
+	p.Author.Login = "me"
+	p.Body = "## Review guide\n\nTiers: critical 0, behavioral 0, structural 0, tests-docs 1, mechanical 0\n"
+	holds(t, f.one(1))
 }
 
 func TestReviewCoverage(t *testing.T) {
