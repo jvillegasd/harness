@@ -136,8 +136,10 @@ Each verdict carries:
   key         its review directory: the head branch, or pr-<n> for a fork
   worktrees   other checkouts holding the head branch, which stay
   dependents  open pull requests based on its head, each with its own mine
-  holds       every reason not to merge. Empty means the gates passed. On the
-              merged lane these are what the merge skipped
+  holds       every reason not to merge, including a pull request you wrote
+              whose description has no change map (no Tiers: line). Empty
+              means the gates passed. On the merged lane these are what the
+              merge skipped
   notes       findings that hold nothing
 
 The gates are the forge's: a mergeable, non-blocked state, every required
