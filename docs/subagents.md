@@ -10,7 +10,7 @@ The main conversation's context is its working memory, and reasoning gets worse 
 - **Independent inspection:** a fresh agent that has not seen the author's reasoning, such as a reviewer.
 - **Useful parallel work:** separate pieces that can run at the same time.
 
-Reads and reasoning stay with the main agent. Code and other file edits that implement the task go to a role, however small, except the failing test `build` has the main agent write at the seam, because the gain is review separation, not lines saved. Briefs point at files instead of pasting them. Every role also carries the same [delegate rules](../roles/delegate.md), so briefs never repeat them: the brief's checks are the whole bar, the role makes reversible choices itself and says which, it reports a conclusion with file and line pointers and links long logs instead of pasting them, and only the main agent commits.
+Reads and reasoning stay with the main agent. Code and other file edits that implement the task go to a role, however small, except the tests the main agent writes to pin behavior before the code changes, such as `build`'s failing test at the seam or a refactor's characterization pin, because the gain is review separation, not lines saved. Briefs point at files instead of pasting them. Every role also carries the same [delegate rules](../roles/delegate.md), so briefs never repeat them: the brief's checks are the whole bar, the role makes reversible choices itself and says which, it reports a conclusion with file and line pointers and links long logs instead of pasting them, and only the main agent commits.
 
 ## The roles
 
