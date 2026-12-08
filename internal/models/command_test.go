@@ -219,14 +219,41 @@ func TestResolveTakesLaunchChoicesOnlyForTheWorker(t *testing.T) {
 		t.Errorf("worker launch: %v", got)
 	}
 	for name, args := range map[string][]string{
-		"a role's tier at launch": {"executor", "--tier", "heavy"},
-		"unknown launch tier":     {"worker", "--tier", "ultra"},
-		"unsupported effort":      {"worker", "--tier", "fast", "--client", "claude", "--effort", "high"},
-		"stray argument":          {"worker", "extra"},
+		"a fixed role's tier at launch": {"code-search", "--tier", "high"},
+		"unknown launch tier":           {"worker", "--tier", "ultra"},
+		"unsupported effort":            {"worker", "--tier", "fast", "--client", "claude", "--effort", "high"},
+		"stray argument":                {"worker", "extra"},
 	} {
 		if _, err := run(path, append([]string{"role", "resolve"}, args...), &strings.Builder{}); err == nil {
 			t.Errorf("%s: resolve was accepted", name)
 		}
+	}
+}
+
+func TestResolveRaisesTheExecutorsTierAtLaunch(t *testing.T) {
+	listingPath(t)
+	path := seeded(t, "")
+	if got := resolved(t, path, "executor", "--tier", "high"); got["tier"] != "high" || got["model"] != "opus" || got["source"] != "launch" {
+		t.Errorf("executor raised to high: %v", got)
+	}
+	if got, want := resolved(t, path, "executor", "--tier", "standard"), resolved(t, path, "executor"); got["tier"] != "standard" || got["model"] != want["model"] {
+		t.Errorf("executor at its own tier: %v", got)
+	}
+	for name, args := range map[string][]string{
+		"a lowered tier": {"executor", "--tier", "fast"},
+		"a client":       {"executor", "--tier", "high", "--client", "codex"},
+		"an effort":      {"executor", "--effort", "high"},
+	} {
+		if _, err := run(path, append([]string{"role", "resolve"}, args...), &strings.Builder{}); err == nil {
+			t.Errorf("%s: executor resolve was accepted", name)
+		}
+	}
+	runOK(t, path, "role", "set", "executor", "--tier", "high")
+	if _, err := run(path, []string{"role", "resolve", "executor", "--tier", "standard"}, &strings.Builder{}); err == nil || !strings.Contains(err.Error(), "only raises") {
+		t.Errorf("a tier below the configured high was accepted: %v", err)
+	}
+	if got := resolved(t, path, "executor", "--tier", "heavy"); got["tier"] != "heavy" {
+		t.Errorf("executor raised from a configured high: %v", got)
 	}
 }
 
