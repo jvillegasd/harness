@@ -10,7 +10,7 @@ The main conversation's context is its working memory, and reasoning gets worse 
 - **Independent inspection:** a fresh agent that has not seen the author's reasoning, such as a reviewer.
 - **Useful parallel work:** separate pieces that can run at the same time.
 
-Small edits stay with the main agent, because writing the brief would cost more context than the work. Briefs point at files instead of pasting them, and roles report a conclusion with file and line pointers, not raw output.
+Small edits stay with the main agent, because writing the brief would cost more context than the work. Briefs point at files instead of pasting them. Every role also carries the same [delegate rules](../roles/delegate.md), so briefs never repeat them: the brief's checks are the whole bar, the role makes reversible choices itself and says which, it reports a conclusion with file and line pointers and links long logs instead of pasting them, and only the main agent commits.
 
 ## The roles
 
