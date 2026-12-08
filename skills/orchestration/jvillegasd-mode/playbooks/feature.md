@@ -1,6 +1,6 @@
 # Feature
 
-**You own the design.** `build` builds it; the steps around it are what jvillegasd-mode adds.
+**You own the design. Plan, review, verify. Delegate implementation.** `build` builds it; the steps around it are what jvillegasd-mode adds.
 
 1. Trace the affected subsystem.
 2. Name the data shape and its organizing structure (`principle-model-the-domain`) before any logic: a state machine over scattered booleans, a table over branching, a typed model over repeated shape assumptions.
