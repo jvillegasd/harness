@@ -15,7 +15,7 @@ Launch a role at the tier and effort this machine assigns it, and check what it 
 
 The session's context is the run's working memory: it holds the goal, the plan, and the judgment that checks every result, and it degrades as it fills (`principle-guard-the-context-window`, read it in full). So the session leads, planning, briefing, reviewing, and verifying, and routes bulk to roles, keeping only their reduced results. Delegate for one of these benefits, and name it in the brief:
 
-- **Context:** work whose raw material would crowd the session. A search or read across many files, a long log, transcript, trace, or profile, a broad sweep of mechanical edits, or an implementation large enough that typing it would bury the plan. The session reviews the diff or the finding rather than producing it.
+- **Context:** work whose raw material would crowd the session. A search or read across many files, a long log, transcript, trace, or profile, a broad sweep of mechanical edits, or an implementation beyond a small edit, since typing it buries the plan and leaves the session reviewing its own code. The session reviews the diff or the finding rather than producing it.
 - **Independent inspection:** a fresh agent without the author's reasoning, such as a reviewer.
 - **Parallel work:** independent pieces that can run at once, each with its own output.
 

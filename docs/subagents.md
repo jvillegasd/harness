@@ -6,7 +6,7 @@ Sometimes the main agent hands a piece of work to a helper agent, called a role.
 
 The main conversation's context is its working memory, and reasoning gets worse as it fills. So the main agent leads: it plans, writes briefs, reviews, and verifies, and it hands bulk work to roles, keeping only their short results. It delegates for one of three reasons:
 
-- **Protecting the context:** a search across many files, a long log or trace, a broad mechanical sweep, or an implementation big enough to bury the plan. The main agent reads the diff or the finding instead of producing it.
+- **Protecting the context:** a search across many files, a long log or trace, a broad mechanical sweep, or any implementation beyond a small edit, so the main agent reviews code it did not write. The main agent reads the diff or the finding instead of producing it.
 - **Independent inspection:** a fresh agent that has not seen the author's reasoning, such as a reviewer.
 - **Useful parallel work:** separate pieces that can run at the same time.
 
