@@ -28,7 +28,7 @@ A role saying it finished is not proof. The main agent checks the role's scope, 
 
 ## How a role is launched
 
-Agents launch roles through the `delegation` skill. Each role runs at a tier: `heavy` for system design, `high` for defects and analysis, `standard` for scoped work with tests, and `fast` for classification and bulk reads. The executor runs at `standard`, code search at `fast`, and the reviewer and its lenses at `high`. The `worker` has no tier of its own; the agent picks one for each launch from the work it hands over. To see or change which client and model serve each tier, or a role's tier and effort, run `harness models`. The review lenses use the `reviewer` setting until you set one of them on its own.
+Agents launch roles through the `delegation` skill. Each role runs at a tier: `heavy` for system design, `high` for defects and analysis, `standard` for scoped work with tests, and `fast` for classification and bulk reads. The executor runs at `standard`, and the agent raises it a tier at launch for a hard slice, such as one that touches concurrency or a `critical` path. Code search runs at `fast`, and the reviewer and its lenses at `high`. The `worker` has no tier of its own; the agent picks one for each launch from the work it hands over. To see or change which client and model serve each tier, or a role's tier and effort, run `harness models`. The review lenses use the `reviewer` setting until you set one of them on its own.
 
 Where the role runs depends on its client:
 
