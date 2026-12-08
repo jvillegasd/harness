@@ -45,13 +45,17 @@ func Render(root string, assigned map[string]Assigned) (map[string]string, map[s
 			report = append(report, fmt.Sprintf("unverified: %s %s effort %s is supported by its model", pair[0], pair[1], effort))
 		}
 	}
-	rules, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(Rules)))
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(Rules)))
 	if err != nil {
 		return nil, nil, nil, fail(fmt.Sprintf("%s: unreadable delegate rules: %v", Rules, err))
 	}
+	rules := strings.TrimSpace(string(raw))
+	if rules == "" || strings.Contains(rules, "'''") {
+		return nil, nil, nil, fail(Rules + ": delegate rules must be non-empty and free of '''")
+	}
 	for _, role := range Roles {
 		name := role.Name
-		description, accessLevel, body, err := load(filepath.Join(root, filepath.FromSlash(role.Definition)), role, strings.TrimSpace(string(rules)))
+		description, accessLevel, body, err := load(filepath.Join(root, filepath.FromSlash(role.Definition)), role, rules)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -184,7 +188,6 @@ func load(path string, role Role, rules string) (string, string, string, error) 
 		}
 		body = baseBody + "\n\n" + body
 	}
-	body += "\n\n" + rules
 	if level == "read-search" {
 		if !slices.Contains(splitLines(body), access) {
 			if base != "" {
@@ -196,6 +199,7 @@ func load(path string, role Role, rules string) (string, string, string, error) 
 	if body == "" || strings.Contains(body, "'''") {
 		return "", "", "", fail(path + ": body must be non-empty and free of '''")
 	}
+	body += "\n\n" + rules
 
 	if !tomlText(front["description"], false) || !tomlText(body, true) {
 		return "", "", "", fail(path + ": description and body must be UTF-8 without control characters other than tab and line feed")

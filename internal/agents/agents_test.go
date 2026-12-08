@@ -739,3 +739,27 @@ func TestMissingDelegateRulesAreRefused(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, stderr)
 	}
 }
+
+func TestBlankDelegateRulesAreRefused(t *testing.T) {
+	dir := temp(t)
+	config := rootCopy(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(Rules)), []byte(" \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "delegate rules") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
+
+func TestBlankRoleBodyIsRefusedDespiteTheRules(t *testing.T) {
+	dir := temp(t)
+	config := rootCopy(t, dir)
+	path := definition(dir, "worker")
+	parts := strings.SplitN(readFile(t, path), "---\n", 3)
+	if err := os.WriteFile(path, []byte("---\n"+parts[1]+"---\n \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "body must be non-empty") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
