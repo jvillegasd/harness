@@ -116,7 +116,6 @@ harness models tier preset codex                       # codex serves every tier
 harness models tier set high --client codex            # one tier from another client
 harness models role set reviewer --client codex        # one role on another client, at its own tier
 harness models role resolve reviewer                   # the model the role launches on
-harness models role resolve executor --tier high       # the executor raised for a hard slice
 harness models role reset                              # drop every role override
 harness models reset                                   # drop every tier and role setting
 ```
@@ -134,7 +133,6 @@ Each line is labeled with where it comes from:
 | `set` | You set this tier or role, and it is saved in `~/.harness/state.json` |
 | `via reviewer` | A review lens with no setting of its own follows the reviewer |
 | `tier chosen at launch` | The `worker`, whose tier the agent picks for each launch |
-| `at launch` | A `role resolve` with launch choices: the `worker`'s, or the `executor` raised with `--tier`, which takes only a tier at or above its configured one |
 
 A line with no label comes from the preset. `--json` carries each tier's `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a role set to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
 

@@ -308,7 +308,10 @@ func resolve(choice Choice, args []string, stdout io.Writer) error {
 		return err
 	}
 	if launch != (Launch{}) {
-		if err := checkLaunch(choice, name, launch); err != nil {
+		if !role(name).Generic {
+			return fmt.Errorf("%s runs at its configured tier; only a generic role (worker) takes --tier, --client, or --effort at launch", name)
+		}
+		if err := checkOverride(Override{Tier: launch.Tier, Client: launch.Client, Effort: launch.Effort}); err != nil {
 			return err
 		}
 	}
@@ -323,22 +326,5 @@ func resolve(choice Choice, args []string, stdout io.Writer) error {
 		return json.NewEncoder(stdout).Encode(view(r))
 	}
 	drawRoles(ui.For(stdout), []roleView{view(r)}, stdout)
-	return nil
-}
-
-func checkLaunch(choice Choice, name string, launch Launch) error {
-	r := role(name)
-	switch {
-	case r.Raises && (launch.Client != "" || launch.Effort != ""):
-		return fmt.Errorf("%s takes only --tier at launch, to raise its tier; its client and effort stay configured", name)
-	case !r.Generic && !r.Raises:
-		return fmt.Errorf("%s runs at its configured tier; only a generic role (worker) takes --tier, --client, or --effort at launch, and the executor takes --tier to raise its tier", name)
-	}
-	if err := checkOverride(Override{Tier: launch.Tier, Client: launch.Client, Effort: launch.Effort}); err != nil {
-		return err
-	}
-	if configured := cmp.Or(choice.Roles[name].Tier, r.Tier); r.Raises && slices.Index(Tiers, launch.Tier) > slices.Index(Tiers, configured) {
-		return fmt.Errorf("%s runs at %s; --tier only raises it, so choose %s", name, configured, strings.Join(Tiers[:slices.Index(Tiers, configured)+1], ", "))
-	}
 	return nil
 }
