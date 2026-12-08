@@ -326,8 +326,6 @@ func resolve(choice Choice, args []string, stdout io.Writer) error {
 	return nil
 }
 
-// checkLaunch allows a generic role any launch choice, and a role that raises
-// only a tier at or above its configured one, keeping its client and effort.
 func checkLaunch(choice Choice, name string, launch Launch) error {
 	r := role(name)
 	switch {
