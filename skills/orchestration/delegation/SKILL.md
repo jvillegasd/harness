@@ -15,11 +15,11 @@ Launch a role at the tier and effort this machine assigns it, and check what it 
 
 The session's context is the run's working memory: it holds the goal, the plan, and the judgment that checks every result, and it degrades as it fills (`principle-guard-the-context-window`, read it in full). So the session leads, planning, briefing, reviewing, and verifying, and routes bulk to roles, keeping only their reduced results. Delegate for one of these benefits, and name it in the brief:
 
-- **Context:** work whose raw material would crowd the session. A search or read across many files, a long log, transcript, trace, or profile, a broad sweep of mechanical edits, or an implementation beyond a small edit, since typing it buries the plan and leaves the session reviewing its own code. The session reviews the diff or the finding rather than producing it.
+- **Context:** work whose raw material would crowd the session. A search or read across many files, a long log, transcript, trace, or profile, a broad sweep of mechanical edits, or any implementation, since typing it buries the plan and leaves the session reviewing its own code. The session reviews the diff or the finding rather than producing it.
 - **Independent inspection:** a fresh agent without the author's reasoning, such as a reviewer.
 - **Parallel work:** independent pieces that can run at once, each with its own output.
 
-Keep work inline when the brief would cost more context than the work: a small edit, a read of the file you are about to change, or a step whose reasoning the session needs to hold. When an invoked skill's own method requires isolated subagents, that method is the named benefit: launch each one as the `worker` at the tier its work fits, giving it the brief the skill describes.
+Keep work inline when the brief would cost more context than the work: a read of the file you are about to change, or a step whose reasoning the session needs to hold. Code and other file edits that implement the task always go to a role, however small, except the tests the session writes to pin behavior before the code changes (`build`'s failing test at the seam and `refactor`'s characterization pin): delegation is mandatory for them, `principle-laziness-protocol` does not override it, and the gain is review separation, not lines saved. When an invoked skill's own method requires isolated subagents, that method is the named benefit: launch each one as the `worker` at the tier its work fits, giving it the brief the skill describes.
 
 ## Roles
 
@@ -55,7 +55,7 @@ A skill that ships its own named agents launches those agents as it describes; t
    - An executor or worker that needs its own checkout gets `isolation: "worktree"`, which starts from the parent's commit, so commit what the child must see first.
    - The child loads no installed role agent, so open its brief with the role's installed definition (such as `~/.claude/agents/<role>.md`) before the task. Its access limits are then instructions only.
    - Wait for the completion wake-up instead of polling, and `task_cancel` a delegate you no longer need.
-4. Outside T3 Code, a role assigned to another client cannot launch. When a role cannot launch, say so and work inline where independence is not required. A missing or stale agent needs deliberate provisioning with `harness install`, not a silent substitute.
+4. Outside T3 Code, a role assigned to another client cannot launch. When a role cannot launch, say so: an implementation whose executor cannot launch is written inline by the session and named in the reply, while a role whose value is independence (a reviewer, a lens, a run-as-user verdict) keeps that independence and its work is reported unverified. A missing or stale agent needs deliberate provisioning with `harness install`, not a silent substitute.
 
 ## Brief
 
