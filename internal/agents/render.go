@@ -45,9 +45,13 @@ func Render(root string, assigned map[string]Assigned) (map[string]string, map[s
 			report = append(report, fmt.Sprintf("unverified: %s %s effort %s is supported by its model", pair[0], pair[1], effort))
 		}
 	}
+	rules, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(Rules)))
+	if err != nil {
+		return nil, nil, nil, fail(fmt.Sprintf("%s: unreadable delegate rules: %v", Rules, err))
+	}
 	for _, role := range Roles {
 		name := role.Name
-		description, accessLevel, body, err := load(filepath.Join(root, filepath.FromSlash(role.Definition)), role)
+		description, accessLevel, body, err := load(filepath.Join(root, filepath.FromSlash(role.Definition)), role, strings.TrimSpace(string(rules)))
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -144,7 +148,7 @@ func extendedBody(path, level string) (string, error) {
 
 var frontmatter = regexp.MustCompile(`(?s)^---\n(.*?)\n---\n(.*)$`)
 
-func load(path string, role Role) (string, string, string, error) {
+func load(path string, role Role, rules string) (string, string, string, error) {
 	name := role.Name
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -180,6 +184,7 @@ func load(path string, role Role) (string, string, string, error) {
 		}
 		body = baseBody + "\n\n" + body
 	}
+	body += "\n\n" + rules
 	if level == "read-search" {
 		if !slices.Contains(splitLines(body), access) {
 			if base != "" {

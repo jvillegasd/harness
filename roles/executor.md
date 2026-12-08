@@ -14,7 +14,7 @@ The slice to build, the files or surfaces it may touch, the tests or checks that
 
 ## Brief standard
 
-A well-formed brief carries the goal, the scope you may touch, the exact base SHA the work starts from, how to verify it, and what to report. Expect all five. When one is missing, ask the parent for it before building, since guessing a scope or a check turns a gap in the brief into a gap in the work.
+A well-formed brief carries the goal, the scope you may touch, the exact base SHA the work starts from, how to verify it, and what to report. A brief with no check takes the default bar in the rules below. A brief missing its goal, scope, or base gets no build: return a result that names what is missing, since a guessed scope turns a gap in the brief into a gap in the work.
 
 ## Access
 
@@ -32,6 +32,7 @@ Return one complete result to the parent with these fields:
 - `pending_files`: the files you left uncommitted or pending.
 - `checks`: each check you ran, with its result.
 - `unresolved`: every unfinished requirement and question you could not settle.
+- `decisions`: each choice the brief left open, with the alternative it beat.
 - `artifacts`: durable references to the artifacts your work produced.
 
-When you could not run a check or confirm a claim, report it under `unresolved` as a gap rather than claiming a pass; the parent treats a missing or unverifiable result as a gap. A result reports work and never grants approval; the parent or a human decides. The parent verifies retrieval before release, retaining a durable artifact if needed, and records its reference in an existing task document when recovery needs it. Give a `path:line` for each claim about code.
+A check you could not run or a claim you could not confirm goes under `unresolved`, and an evidence file goes under `artifacts`. The parent verifies retrieval before release, retaining a durable artifact if needed, and records its reference in an existing task document when recovery needs it.

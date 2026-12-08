@@ -59,7 +59,9 @@ A skill that ships its own named agents launches those agents as it describes; t
 
 ## Brief
 
-Write each brief to stand alone: open with the goal, then the scope it may touch, the base commit, how to verify it, and what to report. Point at files, tickets, and documents by path or link rather than pasting them, so the brief stays small and the child reads only what it needs. Ask for a reduced result: the conclusion, the evidence as `path:line` pointers or commands with their outcome, and the gaps, never a raw dump of logs, files, or search hits. A delegated executor never commits; the parent commits its result.
+Write each brief to stand alone: open with the goal, then the scope it may touch, the base commit, how to verify it, and what to report. Point at files, tickets, and documents by path or link rather than pasting them, so the brief stays small and the child reads only what it needs.
+
+Every role definition ends with the delegate rules (`harness install` appends the repository's `roles/delegate.md` to each): the brief's bar is the whole bar, the child decides reversible choices and names them, its result comes back reduced with long evidence in a linked file, and the parent commits and ships. A brief therefore states only what this task adds to them, such as a stricter bar or a report shape, and never restates them.
 
 Give new work, a fix round, or a retry to a fresh agent whose brief consolidates the original brief, every later directive, and the prior agent's result and branch. Resume or message an existing agent only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs. A resumed agent can drop directives it was given earlier, so its "done" is checked like any result.
 

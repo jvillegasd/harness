@@ -50,12 +50,16 @@ func runWith(t *testing.T, assigned map[string]Assigned, args ...string) (int, s
 
 func rootCopy(t *testing.T, dir string) string {
 	t.Helper()
+	sources := []string{Rules}
 	for _, role := range Roles {
-		raw, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(role.Definition)))
+		sources = append(sources, role.Definition)
+	}
+	for _, source := range sources {
+		raw, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(source)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		path := definition(dir, role.Name)
+		path := filepath.Join(dir, filepath.FromSlash(source))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -700,6 +704,38 @@ func TestExtendsRequiresTheSameAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "the access of the definition extending it") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
+
+func TestEveryRoleEndsWithTheDelegateRules(t *testing.T) {
+	out := temp(t)
+	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
+		t.Fatalf("generate exited %d: %s", code, stderr)
+	}
+	rules := strings.TrimSpace(readFile(t, filepath.Join(repoRoot(), filepath.FromSlash(Rules))))
+	for _, name := range outputNames {
+		text := readFile(t, filepath.Join(out, filepath.FromSlash(name)))
+		if strings.HasPrefix(name, "codex/") {
+			body, ok := CodexInstructions(text)
+			if !ok {
+				t.Fatalf("%s has no instructions", name)
+			}
+			text = body
+		}
+		if !strings.HasSuffix(strings.TrimSpace(text), rules) {
+			t.Errorf("%s does not end with the delegate rules", name)
+		}
+	}
+}
+
+func TestMissingDelegateRulesAreRefused(t *testing.T) {
+	dir := temp(t)
+	config := rootCopy(t, dir)
+	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(Rules))); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "unreadable delegate rules") {
 		t.Errorf("exit %d, stderr %q", code, stderr)
 	}
 }

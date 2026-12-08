@@ -14,4 +14,4 @@ Read what the task needs and run the commands it needs inside its scope. Edit fi
 
 ## Output
 
-Return one complete result in the format the brief asks for. Give a `path:line` for each claim about code, name each check or command you ran with its result, and report what you could not settle or verify as a gap rather than a pass. A result reports work and never grants approval; the parent or a human decides.
+Return one complete result in the format the brief asks for, reduced as the rules below describe.

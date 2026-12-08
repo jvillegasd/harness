@@ -11,6 +11,8 @@ type Role struct {
 	Lens, Generic            bool
 }
 
+const Rules = "roles/delegate.md"
+
 var Roles = []Role{
 	{Name: "executor", Definition: "roles/executor.md", Access: "implement", Tier: "standard"},
 	{Name: "code-search", Definition: "roles/code-search.md", Access: "read-search", Tier: "fast"},
