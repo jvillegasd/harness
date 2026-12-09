@@ -38,6 +38,10 @@
   },
   "model": "opus",
   "effortLevel": "medium",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "theme": "dark-ansi",
   "remoteControlAtStartup": false,
   "skipDangerousModePermissionPrompt": true,
