@@ -84,7 +84,7 @@ The agent picks the playbook from the task:
 | Whether a skill, prompt, or instruction change changes agent behavior | Eval playbook (changes no tracked file) |
 | A runtime symptom or a captured profile to diagnose, with no fix | Forensics playbook (read-only) |
 | A shape or interface to choose, with no precedent | Design playbook |
-| A new piece of UI to take from idea to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
+| A new piece of UI to take from idea, or from a finished design export, to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
 | An existing app's motion feels off | Fix an existing app playbook (Emil Kowalski's workflow) |
 | A drawer, sheet, swipe, or web app that should feel native on a phone | Build for mobile playbook (Emil Kowalski's workflow) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | `writing-for-agents`, then the repository's checks |
@@ -98,6 +98,8 @@ The agent picks the playbook from the task:
 | "Clean up old worktrees" | Nothing. The agent tells you to run `/cleanup` |
 | Pick up earlier work | `checkpoint`'s resume steps, then the recorded playbook |
 | Large, multi-part, or none of the above | You-got-this playbook |
+
+pen.dev registers its own `pencil` MCP server in Claude Code, Codex, and OpenCode when you enable each client in its Settings → MCP, and it needs the app running with a `.pen` document open. The harness does not install it. To confirm it is connected, run `/mcp` in Claude Code or `claude mcp list` and look for `pencil`; agents T3 Code launches read the same client configuration. With it connected and the export's `.pen` document open, build something new reads exact design values from that source.
 
 When a row names a skill, jvillegasd-mode runs that skill's own steps. It adds its checklist and its reply, never a second copy of the skill.
 
