@@ -84,7 +84,7 @@ The agent picks the playbook from the task:
 | Whether a skill, prompt, or instruction change changes agent behavior | Eval playbook (changes no tracked file) |
 | A runtime symptom or a captured profile to diagnose, with no fix | Forensics playbook (read-only) |
 | A shape or interface to choose, with no precedent | Design playbook |
-| A new piece of UI to take from idea to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
+| A new piece of UI to take from idea, or from a finished design export, to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
 | An existing app's motion feels off | Fix an existing app playbook (Emil Kowalski's workflow) |
 | A drawer, sheet, swipe, or web app that should feel native on a phone | Build for mobile playbook (Emil Kowalski's workflow) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | `writing-for-agents`, then the repository's checks |
