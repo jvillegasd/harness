@@ -145,6 +145,12 @@
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "computedHash": "5d69191136d3a0d622ff3a4a07dfa96ec286326380946b8a5e335d5cb6f6b8bc"
     },
+    "interrupt-ui": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/interrupt-ui/SKILL.md",
+      "computedHash": "9cc45ce081b24571ca397bc9978c6567827b3ad032b57318c01da187310cd939"
+    },
     "learn-taste": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
