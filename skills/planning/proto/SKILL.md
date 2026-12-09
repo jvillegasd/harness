@@ -38,7 +38,7 @@ For a question about state, rules, or flow, build one self-contained HTML file a
 
 ### UI
 
-For a question about look and feel, run `prototype`'s steps: three structurally different variants by default, varied in layout or interaction model rather than color or spacing, behind its dev-only picker and isolated from production code. Remove the variants that lost once the decision is made.
+For a question about look and feel, run `prototype`'s Phases 1 to 5: three variants by default, each diverging on one of its named axes, behind its dev-only picker and isolated from production code. Then return to step 4 here; keeping or discarding the prototype follows steps 6 and 7, not `prototype`'s promotion phase.
 
 ## Output
 

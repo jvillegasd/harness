@@ -5,10 +5,10 @@
 1. Pick what to build it with using `pick-ui-library`, before writing any of it by hand. Keep a library the project already uses for the same job. Record the choice as an `agent` decision with the alternative it beat.
 2. Build the gesture with `gestures`, on the library from step 1: it tracks the finger 1:1, carries the release velocity, can be caught mid-animation, and has the snap points the task names. Controls inside it, such as chips and buttons, must not start a drag.
 3. Fix what gives it away with `mobile-native`: sticky hovers, inputs that zoom the page, and the other tells of a website in a browser.
-4. Make it interruptible with `interrupt-ui`: close it while it opens, grab it while it moves, and toggle it quickly; fix each jump, restart, or ignored touch.
-5. Review the motion on the branch with `review-animations`. When it blocks, fix the findings and run it again until it approves.
-6. Keep it smooth with `animation-performance` on what this run built. A fix it marks as needing a real device stays unverified until one runs it; report it as that.
+4. Keep it smooth with `animation-performance` on what this run built. A fix it marks as needing a real device stays unverified until one runs it; report it as that.
+5. Make it interruptible with `interrupt-ui`: close it while it opens, grab it while it moves, and toggle it quickly; fix each jump, restart, or ignored touch.
+6. Review the motion on the branch with `review-animations`. When it blocks, fix the findings and run it again until it approves.
 7. Verify in the running app at a phone viewport with touch input (`verify-work`, with the project's `verify-<app>` skill or a device), dragging, flinging, and interrupting the gesture.
 8. Finish, as jvillegasd-mode's Finish lists.
 
-**Reply:** the library chosen and why, the gesture's snap points and drag exclusions, the native-feel fixes, the interruptions fixed, the `review-animations` verdict, and the performance fixes, each marked verified from code, verified on a device, or unverified.
+**Reply:** the library chosen and why, the gesture's snap points and drag exclusions, the native-feel fixes, the `interrupt-ui` table, the `review-animations` verdict, and the performance fixes, each marked verified from code, verified on a device, or unverified.

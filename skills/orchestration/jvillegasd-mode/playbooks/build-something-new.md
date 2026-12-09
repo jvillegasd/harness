@@ -10,7 +10,7 @@
 3. Try to break it with `break-ui`: worst-case data behind a dev-only toggle, and a report with fixes. Apply the fixes before the next step, so the review covers what will ship.
 4. Make it interruptible with `interrupt-ui`: interrupt each animation halfway, and fix every one that jumps, restarts, ignores the click, or blocks the page. Apply the fixes before the review.
 5. Review the motion on the branch with `review-animations`. When it blocks, fix the findings and run it again until it approves.
-6. Verify in the running app (`verify-work`, with the project's `verify-<app>` skill), with the worst-case toggle on and off, repeating `interrupt-ui`'s interruptions at full speed.
+6. Verify in the running app (`verify-work`, with the project's `verify-<app>` skill), with the worst-case toggle on and off, repeating `interrupt-ui`'s step 4 checks.
 7. Keep what the human corrected with `learn-taste`: turn each correction from this session into a rule with its reason, usually in `DESIGN.md`. `skip:` it when the session had no corrections. Save a rule only when the human approves it; under autopilot, propose it in the reply instead.
 8. Finish, as jvillegasd-mode's Finish lists.
 
