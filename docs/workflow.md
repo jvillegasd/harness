@@ -26,6 +26,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | Old worktrees, branches, review scratch, task documents, and session Docker containers pile up | `/cleanup` |
 | A repository needs its tracker and critical paths configured | `/setup-harness` |
 | Agents keep repeating the same mistakes in a repository | `/correct` |
+| Agent-facing prose (an AGENTS.md, CLAUDE.md, rules, or skills) has grown, or a prose rule could be a check | `/no-prose` |
 | A diff or files carry narration, dead code in comments, or workaround excuses (`open-pr` also runs it on every PR's diff) | `/no-comments` |
 | The project needs a scripted way to drive the real app | `/create-verification-skill` |
 | A project's verify skill or its feature map may have drifted | `/maintain-verification-skill` |
