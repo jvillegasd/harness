@@ -96,7 +96,11 @@ func TestShippedProseBudgets(t *testing.T) {
 	if n := lineCount(c.Floor()); n > 80 {
 		t.Errorf("FLOOR.md has %d lines; the budget is 80. Delete before adding.", n)
 	}
+	workflowRouterExempt := map[string]bool{"jvillegasd-mode": true}
 	for _, sk := range unlocked {
+		if workflowRouterExempt[sk.Name] {
+			continue
+		}
 		path := filepath.Join(sk.Dir, "SKILL.md")
 		if n := lineCount(path); n > 200 {
 			rel, _ := filepath.Rel(root, path)

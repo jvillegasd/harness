@@ -85,6 +85,7 @@ Each entry is when it applies, then the rule.
 - `principle-laziness-protocol`: refactoring, sizing a diff, or tempted to add abstractions or layers. Bias to deletion and the smallest change that solves the problem.
 - `principle-foundational-thinking`: before writing logic. Choose the core types, data structures, and what concurrent actors share first; scaffold before features.
 - `principle-redesign-from-first-principles`: integrating a new requirement into an existing design. Redesign as if it had been there from day one instead of bolting it on.
+- `principle-attack-the-premise`: two or more fixes that share one premise have failed the same check. Write the premise down and test it directly before another fix assumes it.
 - `principle-subtract-before-you-add`: sequencing an addition, refactor, or rewrite. Remove dead weight first, then build on the simpler base.
 - `principle-minimize-reader-load`: code that is hard to trace. Count layers and hidden state, collapse one-caller wrappers, shrink mutable scope.
 - `principle-experience-first`: product, UX, or scope tradeoffs. Choose what the user experiences over implementation convenience.
@@ -98,6 +99,9 @@ Each entry is when it applies, then the rule.
 - `principle-fix-root-causes`: debugging. Trace each symptom to the first place the system went wrong and fix it there; a guard is a fix only when the state it handles is legitimate.
 - `principle-sequence-verifiable-units`: multi-step work, and how commits and pull requests stack. Small units that each end in a check, each verified before the next.
 - `principle-explain-the-number`: before measuring, and before trusting or acting on a number. Find what limits it, and rule out that it measured something other than the work.
+- `principle-launch-on-the-assigned-model`: before launching a role, which every subagent runs as except a skill's own named agents. Resolve its client, model, and effort with `harness models role resolve`, launch there, and name where it ran; a launch with no model inherits the session's.
+- `principle-guard-the-context-window`: large outputs, long files, repeated reads, or fan-out planning. Route bulk to roles and keep only their reduced results.
+- `principle-never-block-on-the-human`: tempted to ask whether to do reversible work. Do it, show the result, and let the human correct it.
 - `principle-encode-lessons-in-structure`: writing the same instruction a second time, or a recurring correction. Encode it as a check, lint, type, or script instead of more text.
 
 ## Stack or full
