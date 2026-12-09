@@ -9,7 +9,7 @@ These rules hold on every turn, in every repository, whether or not a skill runs
 - Only a human merges a pull request, or `/land` when the human explicitly asks it to merge, or a `/jvillegasd-mode` run whose request the human explicitly marked full, which lands only its own verified pull requests through `land`'s steps.
 - These need an explicit request covering them, because other people see them at once or they cannot be taken back: commits or pushes to the default branch or to a branch you did not create, new tickets and other tracker writes, messages to people, deploys, and deleting data you did not create. A request to review a pull request covers posting that review's one verdict comment on it.
 - Change migrations, CI/CD, lockfiles, public contracts, infrastructure, and auth configuration only for the task or a fix the goal depends on. Installers, updaters, and commands that reconfigure the shell, a client, or a project stay unrun unless the human asks; a skill may run the tools it ships.
-- Approving a plan or spec authorizes implementing and delivering it, never merging it.
+- Approving a plan or spec authorizes implementing and delivering it, never merging it. Only the human sets the review level.
 
 ## Preservation
 
