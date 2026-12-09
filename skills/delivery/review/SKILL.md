@@ -44,9 +44,7 @@ A verdict covering the current patch is required for every pull request this tab
 
 The target is what the human or the calling skill names; with none, it is the current task branch. Resolve it before the snapshot with `harness review target [<pr number or URL> | <branch> | <base>..<sha>]`, which prints `base` and `sha` as full commit ids, the `key` of its review directory, and whether the target is `foreign` or a `fork`; `harness review target --help` gives the rule for each kind. Pass that key as `--branch` to every `harness review` call below. A fork is reviewed without running anything.
 
-Every target other than the current task branch is foreign. A foreign review creates no refs of its own (a fetch by pull request lands only in `FETCH_HEAD`), commits nothing, pushes nothing, and fixes nothing: it skips Fix, and its confirmed findings stay `confirmed` in its verdict, for the owner to route through `address-review` on the owning branch.
-
-When a foreign `<sha>` is not what this checkout has checked out, hunters read it from one read worktree: `harness review worktree add --branch <key> <sha>` prints its path. It is the only worktree this review creates, the High executor reuses it, and Verify's last step retires it, so it lives for one run; a run that dies leaves its record, which keeps `harness review remove` and `harness review prune` off that directory until it is retired.
+A target that is `foreign` or a `fork`: read [references/foreign.md](references/foreign.md) before the snapshot.
 
 ## Snapshot
 
@@ -115,3 +113,4 @@ A change to the reviewed revision invalidates the verdict until the affected evi
 - [Reviewer role](roles/reviewer.md), the shared text each lens extends and the recheck's role
 - Lens roles: [bugs](roles/review-bugs.md), [spec](roles/review-spec.md), [risk](roles/review-risk.md)
 - [Verify briefs](references/verify.md)
+- [Foreign targets](references/foreign.md)
