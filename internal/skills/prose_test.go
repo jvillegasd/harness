@@ -159,4 +159,46 @@ func TestShippedProseBudgets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	linkTarget := regexp.MustCompile(`\]\(([^)#\s]+)`)
+	for _, sk := range unlocked {
+		err := filepath.WalkDir(sk.Dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".md") {
+				return nil
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, path)
+			inFence := false
+			for i, line := range strings.Split(string(data), "\n") {
+				if strings.HasPrefix(strings.TrimLeft(line, " \t"), "```") {
+					inFence = !inFence
+					continue
+				}
+				if inFence {
+					continue
+				}
+				for _, m := range linkTarget.FindAllStringSubmatch(line, -1) {
+					target := m[1]
+					if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "mailto:") || strings.HasPrefix(target, "/") || strings.HasPrefix(target, "#") {
+						continue
+					}
+					resolved := filepath.Clean(filepath.Join(filepath.Dir(path), target))
+					inside, err := filepath.Rel(sk.Dir, resolved)
+					if err == nil && inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+						continue
+					}
+					t.Errorf("%s:%d links outside its skill folder (%s); skills install flat, so name the file through its skill instead.", rel, i+1, target)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }
