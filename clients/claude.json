@@ -70,6 +70,7 @@
     "gestures": "user-invocable-only",
     "grilling": "name-only",
     "improve-animations": "user-invocable-only",
+    "interrupt-ui": "user-invocable-only",
     "learn-taste": "user-invocable-only",
     "mobile-native": "user-invocable-only",
     "modern-web-guidance": "user-invocable-only",

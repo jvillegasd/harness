@@ -7,7 +7,9 @@
 3. Find what is missing with `find-animation-opportunities`. It builds nothing and proposes only motion with a purpose, with exact values.
 4. Build the proposals you accept with `animate`, under the same rules as the fixes. Record each rejected proposal with its reason.
 5. Make sure it is smooth with `animation-performance` on the animations this run changed: the cause of each dropped frame, with before and after. A fix it marks as needing a real device stays unverified until one runs it; report it as that.
-6. Verify in the running app (`verify-work`, with the project's `verify-<app>` skill) on every surface the run touched.
-7. Finish, as jvillegasd-mode's Finish lists.
+6. Make the animations this run kept, fixed, or built interruptible with `interrupt-ui`, fixing each one that jumps, restarts, ignores the click, or blocks the page.
+7. Review the motion on the branch with `review-animations`. When it blocks, fix the findings and run it again until it approves.
+8. Verify in the running app (`verify-work`, with the project's `verify-<app>` skill) on every surface the run touched.
+9. Finish, as jvillegasd-mode's Finish lists.
 
-**Reply:** the animations removed and kept, the plans run and the findings skipped, the proposals built and rejected, and the performance fixes, each marked verified from code, verified on a device, or unverified.
+**Reply:** the animations removed and kept, the plans run and the findings skipped, the proposals built and rejected, the `interrupt-ui` table, the `review-animations` verdict, and the performance fixes, each marked verified from code, verified on a device, or unverified.
