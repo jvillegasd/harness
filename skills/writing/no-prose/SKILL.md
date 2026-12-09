@@ -2,6 +2,10 @@
 name: no-prose
 description: "Audit unstructured agent-facing prose, replace enforceable rules with code, types, lints, and tests, and prune remaining text by blinded ablation. Use for /no-prose."
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: jvillegasd
+  opencode/autoinvoke: "false"
 ---
 
 # No prose
@@ -27,7 +31,7 @@ If zero prose survives Step 2, or if you are reviewing a single short file whose
 
 ## 3. Run a blinded ablation eval on surviving prose
 
-Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the **poteto-mode** skill for blinding and grading hygiene whenever surviving prose remains to justify.
+Follow the eval playbook of the **jvillegasd-mode** skill (its `playbooks/eval.md`, read from its installed path) for blinding and grading hygiene whenever surviving prose remains to justify.
 
 1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
