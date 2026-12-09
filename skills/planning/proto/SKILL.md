@@ -38,11 +38,7 @@ For a question about state, rules, or flow, build one self-contained HTML file a
 
 ### UI
 
-For a question about look and feel, build 3 to 5 structurally different variants on one existing route, so the comparison uses real data and real surroundings. Variants that differ only in color or spacing answer a smaller question than the one worth asking, so vary the layout and the interaction model.
-
-- Switch variants with a `?variant=` query parameter.
-- Add a small floating switcher, hidden outside development, so it cannot reach users.
-- Remove the variants that lost once the decision is made.
+For a question about look and feel, run `prototype`'s steps: three structurally different variants by default, varied in layout or interaction model rather than color or spacing, behind its dev-only picker and isolated from production code. Remove the variants that lost once the decision is made.
 
 ## Output
 
