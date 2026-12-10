@@ -13,6 +13,7 @@ func modelsBase(t *testing.T) string {
 	t.Helper()
 	base := sandbox(t)
 	writeShim(t, base, "opencode", `case "$1" in models) printf 'opencode-go/glm-5.3\nopencode-go/deepseek-v4-flash\nopenai/gpt-5.6-sol\n' ;; esac`)
+	writeShim(t, base, "agy", `case "$1" in models) printf 'gemini-4-neon-low\tGemini 4 Neon (Low)\ngemini-4-neon-medium\tGemini 4 Neon (Medium)\ngemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\ngemini-4-carbon-low\tGemini 4 Carbon (Low)\ngemini-4-carbon-medium\tGemini 4 Carbon (Medium)\ngemini-4-carbon-high\tGemini 4 Carbon (High)\ngemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\ngemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n' ;; esac`)
 	return base
 }
 
@@ -48,7 +49,7 @@ func TestModelsShowDefaultsToBalanced(t *testing.T) {
 			t.Errorf("show --json lacks %q:\n%s", want, got)
 		}
 	}
-	if r := ok(t, runModels(t, base, "show"), "models show"); !strings.Contains(r.stdout, " STANDARD   scoped work with tests\n  runs on      codex  › gpt-6.1-terra\n") {
+	if r := ok(t, runModels(t, base, "show"), "models show"); !strings.Contains(r.stdout, " STANDARD   scoped work with tests\n  runs on           codex  › gpt-6.1-terra\n") {
 		t.Errorf("show does not draw the standard tier's card:\n%s", r.stdout)
 	}
 }

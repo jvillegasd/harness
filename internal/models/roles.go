@@ -102,6 +102,9 @@ func (c Choice) Resolve(name string, launch Launch, cat *Catalog) Resolved {
 		out.Note = fmt.Sprintf("%s unavailable on %s, fell back to %s", out.Tier, out.Client, next)
 		out.Tier = next
 	}
+	if out.Err == nil && out.Effort == "" && out.Client == "antigravity" && slices.Contains(cat.AntigravityEfforts(out.Model), "medium") {
+		out.Effort = "medium"
+	}
 	if out.Err == nil && out.Effort != "" {
 		if err := Runnable(out.Client, out.Model, out.Effort, cat); err != nil && Runnable(out.Client, out.Model, "", cat) == nil {
 			out.EffortErr = err

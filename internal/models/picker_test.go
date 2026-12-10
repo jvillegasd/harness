@@ -47,11 +47,35 @@ func show(t *testing.T, path string) string {
 }
 
 func catalogOf(opencode []string, err error) *Catalog {
-	return &Catalog{opencode: opencode, opencodeErr: err, opencodeDone: true, codexErr: errors.New("codex missing"), codexDone: true}
+	return &Catalog{
+		opencode: opencode, opencodeErr: err, opencodeDone: true,
+		codexErr: errors.New("codex missing"), codexDone: true,
+		antigravityErr: errors.New("agy missing"), agyDone: true,
+	}
 }
 
 func codexCatalogOf() *Catalog {
-	return &Catalog{codex: []string{"gpt-6-luna", "gpt-6.1-sol"}, codexEfforts: map[string][]string{"gpt-6-luna": {"low", "medium"}, "gpt-6.1-sol": {"low", "high", "ultra"}}, codexDone: true, opencodeErr: errors.New("opencode missing"), opencodeDone: true}
+	return &Catalog{
+		codex:        []string{"gpt-6-luna", "gpt-6.1-sol"},
+		codexEfforts: map[string][]string{"gpt-6-luna": {"low", "medium"}, "gpt-6.1-sol": {"low", "high", "ultra"}},
+		codexDone:    true,
+		opencodeErr:  errors.New("opencode missing"), opencodeDone: true,
+		antigravityErr: errors.New("agy missing"), agyDone: true,
+	}
+}
+
+func antigravityCatalogOf() *Catalog {
+	return &Catalog{
+		antigravity: []string{"gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"},
+		antigravityEfforts: map[string][]string{
+			"gemini-4-neon":     {"low", "medium", "high", "xhigh"},
+			"gemini-4-carbon":   {"low", "medium", "high"},
+			"gemini-4-hydrogen": {"low", "medium", "high"},
+		},
+		agyDone:      true,
+		codexErr:     errors.New("codex missing"), codexDone: true,
+		opencodeErr:  errors.New("opencode missing"), opencodeDone: true,
+	}
 }
 
 func statePath(t *testing.T) string {
@@ -277,5 +301,20 @@ func TestPickerKeepClearsAPickMadeBeforeEsc(t *testing.T) {
 	q = choose(t, choose(t, back(q), keep), "")
 	if len(p.sets)+len(q.sets) != 0 {
 		t.Errorf("keep after esc still queued the earlier pick: %v %v", p.sets, q.sets)
+	}
+}
+
+func TestPickerOffersAntigravityModelsAndEfforts(t *testing.T) {
+	clients := choose(t, choose(t, fresh(antigravityCatalogOf()), "custom"), "high")
+	if got := clients.options(); !slices.Equal(got, []string{"claude", "antigravity"}) {
+		t.Errorf("clients offered %v", got)
+	}
+	models := choose(t, clients, "antigravity")
+	if got := models.options(); !slices.Equal(got, []string{newest, "gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"}) {
+		t.Errorf("antigravity models offered %v", got)
+	}
+	efforts := choose(t, choose(t, choose(t, choose(t, fresh(antigravityCatalogOf()), "custom"), "reviewer"), keep), "antigravity")
+	if got := efforts.options(); !slices.Equal(got, []string{"", "low", "medium", "high", "xhigh"}) {
+		t.Errorf("antigravity efforts offered %v", got)
 	}
 }

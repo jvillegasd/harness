@@ -25,12 +25,13 @@ var Tiers = []string{"heavy", "high", "standard", "fast"}
 var fallback = map[string]string{"heavy": "high"}
 
 // tierModels is each client's default model family for a tier: Claude's
-// alias, and the suffix of Codex's model slugs. OpenCode has no tier names.
-// Claude's heavy defaults to opus, since fable is not on every plan; a human
-// who has fable names it with tier set heavy --client claude --model fable.
+// alias, and the suffix of Codex's and Antigravity's model slugs. OpenCode
+// has no tier names. Claude's heavy defaults to opus, since fable is not on
+// every plan; a human who has fable names it with tier set heavy --client claude --model fable.
 var tierModels = map[string]map[string]string{
-	"claude": {"heavy": "opus", "high": "opus", "standard": "sonnet", "fast": "haiku"},
-	"codex":  {"heavy": "astra", "high": "sol", "standard": "terra", "fast": "luna"},
+	"claude":      {"heavy": "opus", "high": "opus", "standard": "sonnet", "fast": "haiku"},
+	"codex":       {"heavy": "astra", "high": "sol", "standard": "terra", "fast": "luna"},
+	"antigravity": {"heavy": "neon", "high": "neon", "standard": "carbon", "fast": "hydrogen"},
 }
 
 // claudeTiers is the tier each Claude alias was made for.
@@ -40,9 +41,10 @@ const defaultPreset = "balanced"
 
 // Presets choose the client that serves each tier.
 var Presets = map[string]map[string]string{
-	"balanced": {"heavy": "claude", "high": "claude", "standard": "codex", "fast": "claude"},
-	"claude":   {"heavy": "claude", "high": "claude", "standard": "claude", "fast": "claude"},
-	"codex":    {"heavy": "codex", "high": "codex", "standard": "codex", "fast": "codex"},
+	"balanced":    {"heavy": "claude", "high": "claude", "standard": "codex", "fast": "claude"},
+	"claude":      {"heavy": "claude", "high": "claude", "standard": "claude", "fast": "claude"},
+	"codex":       {"heavy": "codex", "high": "codex", "standard": "codex", "fast": "codex"},
+	"antigravity": {"heavy": "antigravity", "high": "antigravity", "standard": "antigravity", "fast": "antigravity"},
 }
 
 var retiredPresets = map[string]bool{"performance": true, "economy": true, "diversity": true}
@@ -92,6 +94,15 @@ func (c Choice) Model(tier, client string, cat *Catalog) (string, error) {
 			return model, nil
 		}
 		return "", fmt.Errorf("codex lists no %s (%s) model; run `codex debug models`: %w", tier, tierModels["codex"][tier], ErrNotListed)
+	case "antigravity":
+		listed, err := cat.Antigravity()
+		if err != nil {
+			return "", err
+		}
+		if model := newestAntigravity(listed, tierModels["antigravity"][tier]); model != "" {
+			return model, nil
+		}
+		return "", fmt.Errorf("antigravity lists no %s (%s) model; run `agy models`: %w", tier, tierModels["antigravity"][tier], ErrNotListed)
 	}
 	return "", fmt.Errorf("opencode has no model for the %s tier; run `harness models tier set %s --client opencode --model <provider/model>`: %w", tier, tier, ErrNotListed)
 }
@@ -113,6 +124,27 @@ func newestCodex(listed []string, family string) string {
 	return best
 }
 
+// newestAntigravity returns the listed versioned slug of the family with the
+// highest version, such as gemini-4-neon over gemini-3-neon, skipping
+// unversioned variants such as gemini-pro-orchestrator-neon.
+func newestAntigravity(listed []string, family string) string {
+	best, bestVersion := "", []int(nil)
+	for _, slug := range listed {
+		rest, ok := strings.CutSuffix(slug, "-"+family)
+		if !ok {
+			continue
+		}
+		version := versionOf(rest)
+		if len(version) == 0 {
+			continue
+		}
+		if best == "" || slices.Compare(version, bestVersion) > 0 {
+			best, bestVersion = slug, version
+		}
+	}
+	return best
+}
+
 func versionOf(s string) []int {
 	var out []int
 	for _, part := range regexp.MustCompile(`[0-9]+`).FindAllString(s, -1) {
@@ -122,10 +154,18 @@ func versionOf(s string) []int {
 	return out
 }
 
-// TierOf names the tier of a Claude alias or a Codex slug, or "".
+// TierOf names the tier of a Claude alias or a Codex/Antigravity slug, or "".
 func TierOf(client, model string) string {
 	if client == "claude" {
 		return claudeTiers[model]
+	}
+	if client == "antigravity" {
+		for _, tier := range []string{"high", "standard", "fast"} {
+			if rest, ok := strings.CutSuffix(model, "-"+tierModels[client][tier]); ok && len(versionOf(rest)) > 0 {
+				return tier
+			}
+		}
+		return ""
 	}
 	for tier, family := range tierModels[client] {
 		if strings.HasSuffix(model, "-"+family) {

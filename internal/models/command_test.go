@@ -18,7 +18,20 @@ const codexListing = `{"models":[` +
 	`{"slug":"gpt-5.6-sol","visibility":"list","supported_reasoning_levels":[{"effort":"low"}]},` +
 	`{"slug":"gpt-9-sol","visibility":"hide","supported_reasoning_levels":[{"effort":"low"}]}]}`
 
-// listingPath puts stand-in opencode and codex binaries on PATH.
+const agyListing = "gemini-3-neon-high\tGemini 3 Neon (High)\n" +
+	"gemini-4-neon-high\tGemini 4 Neon (High)\n" +
+	"gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n" +
+	"gemini-4-neon-medium\tGemini 4 Neon (Medium)\n" +
+	"gemini-4-neon-low\tGemini 4 Neon (Low)\n" +
+	"gemini-4-carbon-medium\tGemini 4 Carbon (Medium)\n" +
+	"gemini-4-carbon-high\tGemini 4 Carbon (High)\n" +
+	"gemini-4-carbon-low\tGemini 4 Carbon (Low)\n" +
+	"gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n" +
+	"gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n" +
+	"gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\n" +
+	"gemini-pro-orchestrator-neon\tOrchestrator (Neon)\n"
+
+// listingPath puts stand-in opencode, codex, and agy binaries on PATH.
 func listingPath(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -28,6 +41,7 @@ func listingPath(t *testing.T) {
 	scripts := map[string]string{
 		"opencode": "#!/bin/sh\ncase \"$1\" in models) printf 'opencode-go/glm-5.3\\nopenai/gpt-5.6-sol\\n' ;; esac\n",
 		"codex":    "#!/bin/sh\n[ \"$CODEX_HOME\" = \"" + home + "/.codex\" ] || exit 9\n[ \"$1 $2\" = \"debug models\" ] && printf '%s' '" + codexListing + "'\n",
+		"agy":      "#!/bin/sh\ncase \"$1\" in models) printf '%s' '" + agyListing + "' ;; esac\n",
 	}
 	for name, script := range scripts {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
@@ -81,6 +95,11 @@ func TestTiersResolveToEachClientsModel(t *testing.T) {
 	}
 	if got := resolved(t, path, "worker", "--tier", "standard", "--client", "codex"); got["model"] != "gpt-6.1-terra" {
 		t.Errorf("codex standard = %v", got)
+	}
+	for tier, want := range map[string]string{"heavy": "gemini-4-neon", "high": "gemini-4-neon", "standard": "gemini-4-carbon", "fast": "gemini-4-hydrogen"} {
+		if got := resolved(t, path, "worker", "--tier", tier, "--client", "antigravity"); got["model"] != want || got["effort"] != "medium" {
+			t.Errorf("antigravity %s = %v, want model %s at medium effort", tier, got, want)
+		}
 	}
 	var out strings.Builder
 	if _, err := run(path, []string{"role", "resolve", "worker", "--client", "opencode"}, &out); err == nil || !strings.Contains(err.Error(), "--client opencode --model") {
@@ -169,6 +188,8 @@ func TestSetRejectsInvalidValuesWithoutWriting(t *testing.T) {
 		"tier given an effort":        {"tier", "set", "high", "--client", "claude", "--effort", "high"},
 		"unlisted codex model":        {"tier", "set", "high", "--client", "codex", "--model", "gpt-nope"},
 		"hidden codex model":          {"tier", "set", "high", "--client", "codex", "--model", "gpt-9-sol"},
+		"unlisted antigravity model":  {"tier", "set", "high", "--client", "antigravity", "--model", "gemini-nope"},
+		"effort antigravity lacks":    {"role", "set", "executor", "--client", "antigravity", "--effort", "xhigh"},
 		"unlisted opencode model":     {"tier", "set", "high", "--client", "opencode", "--model", "openai/nope"},
 		"opencode with no model":      {"tier", "set", "high", "--client", "opencode"},
 		"unknown claude model":        {"tier", "set", "high", "--client", "claude", "--model", "claudius"},
@@ -367,7 +388,7 @@ func TestTierAndRoleCommandsTouchOnlyTheirHalf(t *testing.T) {
 	runOK(t, path, "tier", "preset", "claude")
 	runOK(t, path, "tier", "set", "high", "--client", "codex")
 	runOK(t, path, "role", "set", "executor", "--tier", "high")
-	if out := runOK(t, path, "tier", "show"); !strings.Contains(out, "  runs on        codex  › gpt-6.1-sol  set\n") || strings.Contains(out, "executor") {
+	if out := runOK(t, path, "tier", "show"); !strings.Contains(out, "  runs on           codex  › gpt-6.1-sol  set\n") || strings.Contains(out, "executor") {
 		t.Errorf("tier show prints more or less than the tiers:\n%s", out)
 	}
 	if out := runOK(t, path, "role", "show"); !strings.Contains(out, "executor      high      codex  › gpt-6.1-sol") || strings.Contains(out, " HIGH ") {
@@ -455,10 +476,10 @@ func TestEachTierListsWhatOtherClientsAndPresetsRunItOn(t *testing.T) {
 		got[v.Tier] = strings.Join(parts, " ")
 	}
 	want := map[string]string{
-		"heavy":    "claude=fable codex=gpt-6.1-sol@high",
-		"high":     "claude=opus codex=gpt-6.1-sol",
-		"standard": "claude=sonnet",
-		"fast":     "codex=gpt-6-luna opencode=opencode-go/glm-5.3",
+		"heavy":    "claude=fable codex=gpt-6.1-sol@high antigravity=gemini-4-neon",
+		"high":     "claude=opus codex=gpt-6.1-sol antigravity=gemini-4-neon",
+		"standard": "claude=sonnet antigravity=gemini-4-carbon",
+		"fast":     "codex=gpt-6-luna opencode=opencode-go/glm-5.3 antigravity=gemini-4-hydrogen",
 	}
 	for tier, w := range want {
 		if got[tier] != w {
@@ -487,7 +508,7 @@ func TestEachTierListsWhatOtherClientsAndPresetsRunItOn(t *testing.T) {
 			t.Errorf("under preset %s serves %q, want %q (a tier set by hand keeps its client)", key, presets[key], w)
 		}
 	}
-	if out := runOK(t, path, "tier", "show"); !strings.Contains(out, " HEAVY      system design, architecture\n  runs on      claude › opus or fable\n  with claude  claude › opus or fable\n  with codex   claude › fable at high\n") {
+	if out := runOK(t, path, "tier", "show"); !strings.Contains(out, " HEAVY      system design, architecture\n  runs on           claude › opus or fable\n  with antigravity  antigravity › gemini-4-neon\n  with claude       claude › opus or fable\n  with codex        claude › fable at high\n") {
 		t.Errorf("tier show does not draw heavy's card with its fallback:\n%s", out)
 	}
 	// The preview is what a role at heavy runs on once the preset is chosen.
@@ -501,10 +522,10 @@ func TestACardRunsOnTheFallbackAndMarksAModelThatCannotRun(t *testing.T) {
 	listingPath(t)
 	path := seeded(t, `{"preset": "codex", "tiers": {"fast": {"client": "codex", "models": {"codex": "gpt-6.0-luna"}}}}`)
 	out := runOK(t, path, "tier", "show")
-	if !strings.Contains(out, " HEAVY      system design, architecture\n  runs on        codex  › gpt-6.1-sol at high\n  ! codex lists no heavy (astra) model") {
+	if !strings.Contains(out, " HEAVY      system design, architecture\n  runs on           codex  › gpt-6.1-sol at high\n  ! codex lists no heavy (astra) model") {
 		t.Errorf("heavy under codex without astra does not run on its fallback:\n%s", out)
 	}
-	if !strings.Contains(out, "  with claude    codex  › gpt-6.0-luna not runnable\n") {
+	if !strings.Contains(out, "  with claude       codex  › gpt-6.0-luna not runnable\n") {
 		t.Errorf("an unlisted pinned model is not marked:\n%s", out)
 	}
 	var rep report
@@ -513,5 +534,28 @@ func TestACardRunsOnTheFallbackAndMarksAModelThatCannotRun(t *testing.T) {
 	}
 	if p := rep.Tiers[3].Presets["claude"].Problem; !strings.Contains(p, `codex has no model "gpt-6.0-luna"`) {
 		t.Errorf("the JSON preset entry carries no problem: %q", p)
+	}
+}
+
+func TestAntigravityPresetAndEffortDefaults(t *testing.T) {
+	listingPath(t)
+	path := seeded(t, "")
+	runOK(t, path, "tier", "preset", "antigravity")
+	if got := resolved(t, path, "executor"); got["client"] != "antigravity" || got["model"] != "gemini-4-carbon" || got["effort"] != "medium" || got["source"] != "preset:antigravity" {
+		t.Errorf("executor under antigravity preset = %v", got)
+	}
+	if got := resolved(t, path, "code-search"); got["client"] != "antigravity" || got["model"] != "gemini-4-hydrogen" || got["effort"] != "medium" {
+		t.Errorf("code-search under antigravity preset = %v", got)
+	}
+	if got := resolved(t, path, "reviewer"); got["client"] != "antigravity" || got["model"] != "gemini-4-neon" || got["effort"] != "low" {
+		t.Errorf("reviewer keeps its low default effort under antigravity preset: %v", got)
+	}
+	if got := resolved(t, path, "worker", "--tier", "heavy", "--effort", "xhigh"); got["model"] != "gemini-4-neon" || got["effort"] != "xhigh" {
+		t.Errorf("explicit launch effort on antigravity = %v", got)
+	}
+	// Pinning an orchestrator model with no effort levels leaves effort at inherit without a warning.
+	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-pro-orchestrator-neon")
+	if got := resolved(t, path, "worker", "--tier", "heavy"); got["model"] != "gemini-pro-orchestrator-neon" || got["effort"] != "inherit" || got["note"] != "" {
+		t.Errorf("orchestrator model on antigravity = %v", got)
 	}
 }
