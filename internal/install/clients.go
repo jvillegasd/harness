@@ -806,6 +806,13 @@ func (in *installer) installEngram() {
 	if in.targets("opencode") {
 		in.run(nil, "engram", "setup", "opencode")
 	}
+	if in.targets("antigravity") {
+		binary, err := exec.LookPath("engram")
+		if err != nil {
+			die("Engram is missing; run harness install mcps to install it.")
+		}
+		must(in.registerMCP("antigravity", "engram", binary))
+	}
 }
 
 func (in *installer) registerEngramClaudeMCP() {
@@ -841,17 +848,69 @@ func (in *installer) openCodeConfig() (string, *object, *object) {
 	return path, doc, servers
 }
 
+func (in *installer) antigravityMCPConfigPath() string {
+	return filepath.Join(in.antigravityConfig(), "mcp_config.json")
+}
+
+func (in *installer) antigravityMCPConfig() (string, *object, *object) {
+	path := in.antigravityMCPConfigPath()
+	doc := newObject()
+	if data, err := os.ReadFile(path); err == nil {
+		if len(bytes.TrimSpace(data)) > 0 {
+			if doc, err = parseObject(data); err != nil {
+				die("%s: %v", path, err)
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		must(err)
+	}
+	servers := newObject()
+	if current, ok := doc.get("mcpServers"); ok && string(current) != "null" {
+		parsed, err := parseObject(current)
+		if err != nil {
+			die("%s: mcpServers is not a JSON object; fix it and re-run.", path)
+		}
+		servers = parsed
+	}
+	return path, doc, servers
+}
+
+func (in *installer) antigravityMCPRegistered() bool {
+	doc, ok := decodeFile(in.antigravityMCPConfigPath())
+	if !ok {
+		return false
+	}
+	servers, _ := doc["mcpServers"].(map[string]any)
+	for _, want := range []struct {
+		name string
+		args []any
+	}{
+		{"engram", []any{"mcp", "--tools=agent"}},
+		{"agent-browser", []any{"mcp"}},
+	} {
+		binary, err := exec.LookPath(want.name)
+		if err != nil {
+			return false
+		}
+		entry, _ := servers[want.name].(map[string]any)
+		if entry == nil || entry["command"] != binary || !reflect.DeepEqual(entry["args"], want.args) {
+			return false
+		}
+	}
+	return true
+}
+
 func (in *installer) installAgentBrowser() {
 	in.log("Reconciling agent-browser")
 	binary, err := exec.LookPath("agent-browser")
 	if err != nil {
 		die("agent-browser is missing; run harness install mcps to install it.")
 	}
-	for _, client := range []string{"codex", "claude", "opencode"} {
+	for _, client := range []string{"codex", "claude", "opencode", "antigravity"} {
 		if !in.targets(client) {
 			continue
 		}
-		if client != "opencode" && !present(client) {
+		if client != "opencode" && !clientPresent(client) {
 			die("%s is missing; %s.", clientNames[client], installClients)
 		}
 		must(in.registerMCP(client, "agent-browser", binary))

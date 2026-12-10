@@ -1389,3 +1389,65 @@ func TestSkillValidationLeavesTheUsersClaudeConfigAlone(t *testing.T) {
 		t.Error("claude plugin validate ran against ~/.claude, where Claude Code's startup migrations can rewrite the user's settings")
 	}
 }
+
+func TestInstallAndUninstallAntigravity(t *testing.T) {
+	t.Parallel()
+	base := sandbox(t)
+	home := filepath.Join(base, "home")
+
+	// Without agy on PATH, --client antigravity is refused.
+	if r := runInstaller(t, base, "floor", "--client", "antigravity"); r.code == 0 || !strings.Contains(r.stderr, "Antigravity is not installed") {
+		t.Fatalf("install without agy = code %d, stderr %q", r.code, r.stderr)
+	}
+
+	writeShim(t, base, "agy", `exit 0`)
+	mcpPath := filepath.Join(home, ".gemini", "config", "mcp_config.json")
+	// Handle an empty 0-byte mcp_config.json cleanly.
+	writeMode(t, mcpPath, "", 0o644)
+
+	ok(t, runInstaller(t, base, "--client", "antigravity"), "install antigravity")
+
+	floorPath := filepath.Join(home, ".gemini", "config", "GEMINI.md")
+	if !strings.Contains(readFile(t, floorPath), "Floor") {
+		t.Errorf("GEMINI.md did not receive the floor")
+	}
+	skillPath := filepath.Join(home, ".gemini", "config", "skills", "jvillegasd-mode", "SKILL.md")
+	if _, err := os.Stat(skillPath); err != nil {
+		t.Errorf("jvillegasd-mode skill missing from ~/.gemini/config/skills: %v", err)
+	}
+
+	var mcpDoc struct {
+		MCPServers map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, mcpPath)), &mcpDoc); err != nil {
+		t.Fatalf("unreadable mcp_config.json: %v", err)
+	}
+	if got := mcpDoc.MCPServers["engram"]; got.Command == "" || strings.Join(got.Args, " ") != "mcp --tools=agent" {
+		t.Errorf("engram MCP entry = %+v", got)
+	}
+	if got := mcpDoc.MCPServers["agent-browser"]; got.Command == "" || strings.Join(got.Args, " ") != "mcp" {
+		t.Errorf("agent-browser MCP entry = %+v", got)
+	}
+
+	// Preserve a user-owned MCP server across reinstall and uninstall.
+	writeMode(t, mcpPath, `{"mcpServers":{"mine":{"command":"my-mcp","args":["serve"]}}}`+"\n", 0o644)
+	ok(t, runInstaller(t, base, "mcps", "--client", "antigravity"), "reinstall antigravity mcps")
+	ok(t, runUninstaller(t, base, "--client", "antigravity", "--yes"), "uninstall antigravity")
+
+	if _, err := os.Stat(floorPath); err == nil {
+		t.Errorf("GEMINI.md survived uninstall")
+	}
+	if _, err := os.Stat(skillPath); err == nil {
+		t.Errorf("Antigravity skill survived uninstall")
+	}
+	mcpDoc.MCPServers = nil
+	if err := json.Unmarshal([]byte(readFile(t, mcpPath)), &mcpDoc); err != nil {
+		t.Fatalf("unreadable mcp_config.json after uninstall: %v", err)
+	}
+	if _, ok := mcpDoc.MCPServers["mine"]; !ok || len(mcpDoc.MCPServers) != 1 {
+		t.Errorf("mcpServers after uninstall = %+v, want only user's mine", mcpDoc.MCPServers)
+	}
+}

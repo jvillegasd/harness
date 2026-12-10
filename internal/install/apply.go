@@ -18,7 +18,7 @@ func ApplyAgents(stdout, stderr io.Writer) (code int) {
 	in.resolveLocations()
 	installed := in.loadState().Installed
 	for _, client := range allClients {
-		if slices.Contains(installed[client], "agents") && present(client) {
+		if slices.Contains(installed[client], "agents") && clientPresent(client) {
 			in.clients = append(in.clients, client)
 		}
 	}

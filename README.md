@@ -55,7 +55,7 @@ You keep working the way you already do. Ask the agent for something in plain wo
 
 ## Quick start
 
-You need macOS or Linux, zsh or bash, Homebrew, Go 1.26 or newer, and at least one of Claude Code, Codex, or OpenCode installed. The harness sets up whichever of them it finds.
+You need macOS or Linux, zsh or bash, Homebrew, Go 1.26 or newer, and at least one of Claude Code, Codex, OpenCode, or Antigravity installed. The harness sets up whichever of them it finds.
 
 1. From this checkout, run the installer:
 

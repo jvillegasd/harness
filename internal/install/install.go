@@ -44,7 +44,7 @@ Components:
             shell's startup file (~/.zshrc for zsh, ~/.bashrc for bash on
             Linux, the bash login profile on macOS)
 
-  --client     Limit the run to claude, codex, or opencode; repeatable.
+  --client     Limit the run to claude, codex, opencode, or antigravity; repeatable.
                Without it, the run configures every client that is installed.
   --no-backup  Delete files at managed paths instead of archiving them in
                ~/.dotfiles-backups. Private skills and hand-edited configs at
@@ -73,7 +73,7 @@ Remove the named components. With none named, remove the managed config of
 every component (skills, agents, floor, settings, aliases, and the MCP
 registrations) and leave every tool installed.
 
-  --client     Limit it to claude, codex, or opencode; repeatable. A copy or
+  --client     Limit it to claude, codex, opencode, or antigravity; repeatable. A copy or
                tool another client still uses stays.
   --all        Remove every component, the tools included, and then
                ~/.local/bin/harness. Not combined with component names.
@@ -252,20 +252,20 @@ func (in *installer) targets(client string) bool { return slices.Contains(in.cli
 // installClients tells the human where the clients come from now that the harness no longer installs them.
 const installClients = "install it first, then re-run"
 
-var clientNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
+var clientNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode", "antigravity": "Antigravity"}
 
 func (in *installer) resolveTargets() {
 	if in.clients != nil {
 		in.clients = inOrder(in.clients, allClients)
 		for _, client := range in.clients {
-			if !present(client) {
+			if !clientPresent(client) {
 				die("%s is not installed; %s.", clientNames[client], installClients)
 			}
 		}
 		return
 	}
 	for _, client := range allClients {
-		if present(client) {
+		if clientPresent(client) {
 			in.clients = append(in.clients, client)
 		}
 	}
@@ -460,6 +460,11 @@ func (in *installer) checkTools() {
 		must(resolved.Close())
 		if !in.opencodeRegistered(resolved.Name()) {
 			die("OpenCode is missing an expected plugin or MCP server.")
+		}
+	}
+	if in.has("mcps") && in.targets("antigravity") {
+		if !in.antigravityMCPRegistered() {
+			die("Antigravity is missing an expected MCP server in %s.", in.antigravityMCPConfigPath())
 		}
 	}
 	if in.has("skills") && in.targets("claude") {

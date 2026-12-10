@@ -21,7 +21,7 @@ The two kinds:
 - **A tool** is a program on your machine.
 - **Managed config** is what the harness writes into a client. The harness records it in `~/.harness/state.json` so it can tell its own files from your edits.
 
-To limit a run to some clients, add `--client claude`, `--client codex`, or `--client opencode`. You can repeat the flag.
+To limit a run to some clients, add `--client claude`, `--client codex`, `--client opencode`, or `--client antigravity`. You can repeat the flag.
 
 ## Install and uninstall
 

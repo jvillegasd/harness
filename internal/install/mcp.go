@@ -20,7 +20,7 @@ func ReconcileMCP(client, server, binary string, stdout, stderr io.Writer) (err 
 	}()
 	in := &installer{stdout: stdout, stderr: stderr}
 	in.resolveLocations()
-	if _, err := exec.LookPath(client); err != nil {
+	if _, err := exec.LookPath(clientBinary(client)); err != nil {
 		return fmt.Errorf("client %s is missing", client)
 	}
 	return in.registerMCP(client, server, binary)
@@ -48,6 +48,17 @@ func (in *installer) registerMCP(client, server, binary string) error {
 			Type    string   `json:"type"`
 		}{args, true, "local"}))
 		doc.set("mcp", encode(servers))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return err
+		}
+		return os.WriteFile(path, render(doc), 0644)
+	case "antigravity":
+		path, doc, servers := in.antigravityMCPConfig()
+		servers.set(server, encode(struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		}{binary, args[1:]}))
+		doc.set("mcpServers", encode(servers))
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			return err
 		}
