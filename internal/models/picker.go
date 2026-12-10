@@ -14,9 +14,10 @@ import (
 )
 
 var presetNotes = map[string]string{
-	"balanced": "Claude for heavy, high, fast; Codex for standard",
-	"claude":   "Claude for every tier",
-	"codex":    "Codex for every tier",
+	"antigravity": "Antigravity for every tier",
+	"balanced":    "Claude for heavy, high, fast; Codex for standard",
+	"claude":      "Claude for every tier",
+	"codex":       "Codex for every tier",
 }
 
 const (
@@ -63,6 +64,9 @@ func (p picker) clients() []string {
 	if listed, _ := p.catalog.OpenCode(); len(listed) > 0 {
 		clients = append(clients, "opencode")
 	}
+	if listed, _ := p.catalog.Antigravity(); len(listed) > 0 {
+		clients = append(clients, "antigravity")
+	}
 	return clients
 }
 
@@ -81,6 +85,9 @@ func (p picker) options() []string {
 			return []string{newest, "fable", "opus", "sonnet", "haiku"}
 		case "codex":
 			listed, _ := p.catalog.Codex()
+			return slices.Concat([]string{newest}, listed)
+		case "antigravity":
+			listed, _ := p.catalog.Antigravity()
 			return slices.Concat([]string{newest}, listed)
 		}
 		listed, _ := p.catalog.OpenCode()
@@ -112,6 +119,8 @@ func (p picker) options() []string {
 			}
 		case "codex":
 			return p.catalog.CodexEfforts(r.Model)
+		case "antigravity":
+			return p.catalog.AntigravityEfforts(r.Model)
 		case "opencode":
 			if strings.HasPrefix(r.Model, "openai/") {
 				return openaiEfforts
@@ -358,6 +367,9 @@ func (p picker) View() tea.View {
 		}
 		if _, err := p.catalog.OpenCode(); err != nil {
 			b.WriteString("\n" + s.Warn("opencode unavailable: "+err.Error()) + "\n")
+		}
+		if _, err := p.catalog.Antigravity(); err != nil {
+			b.WriteString("\n" + s.Warn("antigravity unavailable: "+err.Error()) + "\n")
 		}
 	}
 	if p.step == stepName && len(p.sets) > 0 {

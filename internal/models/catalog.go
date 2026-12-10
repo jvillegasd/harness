@@ -15,7 +15,7 @@ import (
 // This file is what each client can run on this machine: the models its
 // catalog lists and the efforts each model takes.
 
-var Clients = []string{"claude", "codex", "opencode"}
+var Clients = []string{"claude", "codex", "opencode", "antigravity"}
 
 var claudeEfforts = map[string][]string{
 	"fable":  {"", "low", "medium", "high", "xhigh", "max"},
@@ -28,6 +28,8 @@ var openaiEfforts = []string{"", "none", "minimal", "low", "medium", "high", "xh
 
 var codexEfforts = []string{"", "low", "medium", "high", "xhigh", "max", "ultra"}
 
+var antigravityEffortsOrder = []string{"none", "low", "medium", "high", "xhigh", "max"}
+
 var (
 	claudeModel = regexp.MustCompile(`^(fable|opus|sonnet|haiku|claude-[a-z0-9.-]+)$`)
 	codexModel  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
@@ -36,10 +38,10 @@ var (
 var ErrNotListed = errors.New("not listed")
 
 type Catalog struct {
-	opencode, codex         []string
-	codexEfforts            map[string][]string
-	opencodeErr, codexErr   error
-	opencodeDone, codexDone bool
+	opencode, codex, antigravity           []string
+	codexEfforts, antigravityEfforts       map[string][]string
+	opencodeErr, codexErr, antigravityErr  error
+	opencodeDone, codexDone, agyDone       bool
 }
 
 func (c *Catalog) OpenCode() ([]string, error) {
@@ -68,6 +70,61 @@ func (c *Catalog) CodexEfforts(model string) []string {
 		return []string{""}
 	}
 	return append([]string{""}, c.codexEfforts[model]...)
+}
+
+func (c *Catalog) Antigravity() ([]string, error) {
+	if !c.agyDone {
+		c.agyDone = true
+		c.antigravity, c.antigravityEfforts, c.antigravityErr = antigravityCatalog()
+	}
+	return c.antigravity, c.antigravityErr
+}
+
+func (c *Catalog) AntigravityEfforts(model string) []string {
+	if _, err := c.Antigravity(); err != nil {
+		return []string{""}
+	}
+	return append([]string{""}, c.antigravityEfforts[model]...)
+}
+
+func antigravityCatalog() ([]string, map[string][]string, error) {
+	out, err := exec.Command("agy", "models").Output()
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing Antigravity models failed: %v", err)
+	}
+	var slugs []string
+	seen := map[string]bool{}
+	efforts := map[string][]string{}
+	// Check longer suffixes before shorter ones (xhigh before high).
+	suffixes := []string{"xhigh", "medium", "high", "low", "max", "none"}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		raw := fields[0]
+		base, effort := raw, ""
+		for _, s := range suffixes {
+			if b, ok := strings.CutSuffix(raw, "-"+s); ok && b != "" {
+				base, effort = b, s
+				break
+			}
+		}
+		if !seen[base] {
+			seen[base] = true
+			slugs = append(slugs, base)
+		}
+		if effort != "" && !slices.Contains(efforts[base], effort) {
+			efforts[base] = append(efforts[base], effort)
+		}
+	}
+	for base, list := range efforts {
+		slices.SortFunc(list, func(a, b string) int {
+			return slices.Index(antigravityEffortsOrder, a) - slices.Index(antigravityEffortsOrder, b)
+		})
+		efforts[base] = list
+	}
+	return slugs, efforts, nil
 }
 
 func codexCatalog() ([]string, map[string][]string, error) {
@@ -145,6 +202,17 @@ func Runnable(client, model, effort string, cat *Catalog) error {
 		if effort != "" && !slices.Contains(cat.codexEfforts[model], effort) {
 			return fmt.Errorf("codex %s does not support effort %q", model, effort)
 		}
+	case "antigravity":
+		listed, err := cat.Antigravity()
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(listed, model) {
+			return fmt.Errorf("antigravity has no model %q; run `agy models`: %w", model, ErrNotListed)
+		}
+		if effort != "" && !slices.Contains(cat.antigravityEfforts[model], effort) {
+			return fmt.Errorf("antigravity %s does not support effort %q", model, effort)
+		}
 	}
 	return nil
 }
@@ -158,6 +226,10 @@ func modelShape(client, model string) error {
 	case "codex":
 		if !codexModel.MatchString(model) {
 			return fmt.Errorf("codex model %q is not a model slug; run `codex debug models`", model)
+		}
+	case "antigravity":
+		if !codexModel.MatchString(model) {
+			return fmt.Errorf("antigravity model %q is not a model slug; run `agy models`", model)
 		}
 	case "opencode":
 		if !strings.Contains(model, "/") {

@@ -24,7 +24,7 @@ and may run on another client or at another effort.
 
 Tiers: which client and model serve each kind of work
   tier show [--json]                            Print each tier's client and model
-  tier preset <name>                            Choose which client serves each tier: balanced (default), claude, codex
+  tier preset <name>                            Choose which client serves each tier: balanced (default), claude, codex, antigravity
   tier set <tier> --client <c> [--model <m>]    Serve a tier from a client, on a named model or the tier's newest
   tier reset [<tier>]                           Drop one tier's setting, or every tier setting and the preset
 
@@ -41,6 +41,7 @@ Tiers, strongest first: heavy (system design, architecture), high (defects, engi
 standard (scoped work with tests), fast (classification, gathering data in volume, boilerplate).
 Claude runs opus for heavy and high (fable also fits heavy), sonnet, haiku.
 Codex runs its newest listed -astra, -sol, -terra, -luna model.
+Antigravity runs its newest listed -neon (heavy and high), -carbon, -hydrogen model (effort defaults to medium).
 OpenCode runs only a model named with tier set <tier>.
 heavy falls back to high when no heavy model is listed.
 A review lens (review-bugs, review-spec, review-risk) follows the reviewer until it is set on its own.

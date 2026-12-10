@@ -170,19 +170,19 @@ On autopilot the agent **may** commit, push, and open pull requests, including s
 
 Each helper role (such as the executor or the reviewer) runs at a tier, the kind of work its model is meant for. You choose which client and model serve each tier, and which tier and effort each role runs at.
 
-| Tier | Work | Claude | Codex |
-| --- | --- | --- | --- |
-| `heavy` | System design, architecture | Opus (default) | newest `-astra` |
-| `high` | Defects, engineering, analysis (and design when no heavy model is listed) | Opus | newest `-sol` |
-| `standard` | Scoped work with tests | Sonnet | newest `-terra` |
-| `fast` | Classification, gathering data in volume, boilerplate | Haiku | newest `-luna` |
+| Tier | Work | Claude | Codex | Antigravity |
+| --- | --- | --- | --- | --- |
+| `heavy` | System design, architecture | Opus (default) | newest `-astra` | newest `-neon` |
+| `high` | Defects, engineering, analysis (and design when no heavy model is listed) | Opus | newest `-sol` | newest `-neon` |
+| `standard` | Scoped work with tests | Sonnet | newest `-terra` | newest `-carbon` |
+| `fast` | Classification, gathering data in volume, boilerplate | Haiku | newest `-luna` | newest `-hydrogen` |
 
 ```sh
 harness models                                        # pick interactively
 harness models show                                   # see each tier and role
 
 # Tiers: which client and model serve each kind of work
-harness models tier preset claude                     # balanced (default), claude, or codex serves the tiers
+harness models tier preset claude                     # balanced (default), claude, codex, or antigravity serves the tiers
 harness models tier set high --client codex           # serve a tier from another client
 harness models tier set heavy --client claude --model fable  # run a tier on another model
 harness models tier reset                             # back to the balanced preset

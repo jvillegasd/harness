@@ -112,7 +112,7 @@ After an update, read the changed skill bodies and the lockfile, then run `harne
 
 ```sh
 harness models show                                    # every tier with its roles
-harness models tier preset codex                       # codex serves every tier you have not set
+harness models tier preset codex                       # codex (or claude, antigravity, balanced) serves every tier you have not set
 harness models tier set high --client codex            # one tier from another client
 harness models role set reviewer --client codex        # one role on another client, at its own tier
 harness models role resolve reviewer                   # the model the role launches on
