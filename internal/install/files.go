@@ -168,6 +168,9 @@ func (in *installer) installFiles() {
 		for _, root := range []string{filepath.Join(in.home, ".agents", "skills"), filepath.Join(in.home, ".claude", "skills")} {
 			in.ensureManagedDir(root, true)
 		}
+		if in.targets("antigravity") {
+			in.ensureManagedDir(filepath.Join(in.antigravityConfig(), "skills"), true)
+		}
 
 		in.ensureManagedDir(filepath.Join(in.config, "opencode", "skills"), false)
 	}

@@ -163,6 +163,9 @@ func (in *installer) uninstallSelected() {
 	if selected("opencode", "mcps") {
 		in.removeOpenCodeMCP()
 	}
+	if selected("antigravity", "mcps") {
+		in.removeAntigravityMCP()
+	}
 	aliasesGone := !slices.ContainsFunc(allClients, func(c string) bool { return slices.Contains(s.Installed[c], "aliases") })
 
 	aliasesRemoved := aliasesGone && slices.Contains(configs, "aliases") && (aliasesBefore || len(clients) == len(allClients))
@@ -471,6 +474,9 @@ func (in *installer) checkRemoved(removed []entry, selected func(client, compone
 	if selected("opencode", "mcps") {
 		in.checkOpenCodeMCPRemoved()
 	}
+	if selected("antigravity", "mcps") {
+		in.checkAntigravityMCPRemoved()
+	}
 }
 
 func names(section any) []string {
@@ -538,6 +544,47 @@ func (in *installer) checkOpenCodeMCPRemoved() {
 		path := filepath.Join(in.config, "opencode", name)
 		if text, err := os.ReadFile(path); isFile(path) && err == nil && bytes.Contains(text, []byte(subagentStatusline)) {
 			die("The engram-enabled OpenCode statusline survived the uninstall in %s", path)
+		}
+	}
+}
+
+func (in *installer) removeAntigravityMCP() {
+	in.log("Removing Engram and agent-browser from Antigravity")
+	path := in.antigravityMCPConfigPath()
+	data, err := os.ReadFile(path)
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+		return
+	}
+	doc, err := parseObject(data)
+	if err != nil {
+		die("Could not edit %s; fix it and re-run harness uninstall.", path)
+	}
+	dropped, empty := dropNamed(doc, "mcpServers", func(name string) bool {
+		return name == "engram" || name == "agent-browser"
+	})
+	if !dropped {
+		return
+	}
+	if empty {
+		doc.del("mcpServers")
+	}
+	must(os.WriteFile(path, render(doc), 0o644))
+}
+
+func (in *installer) checkAntigravityMCPRemoved() {
+	path := in.antigravityMCPConfigPath()
+	data, err := os.ReadFile(path)
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+		return
+	}
+	doc, ok := decodeFile(path)
+	if !ok {
+		die("Could not verify Antigravity MCP removal in %s.", path)
+	}
+	servers, _ := doc["mcpServers"].(map[string]any)
+	for _, server := range []string{"engram", "agent-browser"} {
+		if _, survived := servers[server]; survived {
+			die("The %s MCP survived the uninstall in %s.", server, path)
 		}
 	}
 }

@@ -23,7 +23,7 @@ const assetsEnv = "HARNESS_ASSETS"
 const stateVersion = 1
 
 var (
-	allClients = []string{"claude", "codex", "opencode"}
+	allClients = []string{"claude", "codex", "opencode", "antigravity"}
 
 	allComponents    = []string{"packages", "mcps", "skills", "agents", "floor", "settings", "aliases"}
 	configComponents = []string{"agents", "aliases", "floor", "mcps", "settings", "skills"}
@@ -63,6 +63,8 @@ func (s state) empty() bool {
 }
 
 func (in *installer) codexHome() string { return filepath.Join(in.home, ".codex") }
+
+func (in *installer) antigravityConfig() string { return filepath.Join(in.home, ".gemini", "config") }
 
 func (in *installer) codex(args ...string) *exec.Cmd {
 	cmd := models.CodexCommand(in.home, args...)
@@ -218,10 +220,12 @@ func (in *installer) desired() []entry {
 	for _, skill := range in.skills() {
 		add(skill.Dir, filepath.Join(in.home, ".agents", "skills", skill.Name), "skills", "claude", "codex", "opencode")
 		add(skill.Dir, filepath.Join(in.home, ".claude", "skills", skill.Name), "skills", "claude")
+		add(skill.Dir, filepath.Join(in.antigravityConfig(), "skills", skill.Name), "skills", "antigravity")
 	}
 	add(in.dir.Floor(), filepath.Join(in.home, ".claude", "CLAUDE.md"), "floor", "claude")
 	add(in.dir.Floor(), filepath.Join(in.codexHome(), "AGENTS.md"), "floor", "codex")
 	add(in.dir.Floor(), filepath.Join(in.config, "opencode", "AGENTS.md"), "floor", "opencode")
+	add(in.dir.Floor(), filepath.Join(in.antigravityConfig(), "GEMINI.md"), "floor", "antigravity")
 	for _, pair := range in.agentRoots() {
 		for _, definition := range entries(filepath.Join(in.agentOut(), pair[0])) {
 			add(definition, filepath.Join(pair[1], filepath.Base(definition)), "agents", pair[0])

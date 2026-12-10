@@ -43,6 +43,17 @@ func present(name string) bool {
 	return err == nil
 }
 
+func clientBinary(client string) string {
+	if client == "antigravity" {
+		return "agy"
+	}
+	return client
+}
+
+func clientPresent(client string) bool {
+	return present(clientBinary(client))
+}
+
 func (in *installer) usePATH() {
 	must(os.Setenv("PATH", filepath.Join(in.home, ".local", "bin")+string(os.PathListSeparator)+os.Getenv("PATH")))
 }
