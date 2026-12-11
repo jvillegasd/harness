@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"github.com/jvillegasd/harness/internal/changemap"
 	"github.com/jvillegasd/harness/internal/run"
 	"os"
 	"path/filepath"
@@ -67,15 +68,27 @@ func Inspect(t Tree, into string) (Status, error) {
 		s.State = "missing"
 		return s, nil
 	}
-	out, err := run.GitRaw(t.Path, "status", "--porcelain", "--ignored")
+	out, err := run.GitRaw(t.Path, "status", "--porcelain", "--ignored=matching")
 	if err != nil {
 		return s, err
 	}
+	var ignored []string
 	for _, line := range strings.Split(string(out), "\n") {
 		if rest, ok := strings.CutPrefix(line, "!! "); ok {
-			s.Ignored = append(s.Ignored, rest)
+			ignored = append(ignored, rest)
 		} else if line != "" {
 			s.Changes = append(s.Changes, line)
+		}
+	}
+	if len(ignored) > 0 {
+		stealth := false
+		if cfg, _, err := changemap.LoadRepoConfig(t.Path); err == nil && cfg.Mode == "stealth" {
+			stealth = true
+		}
+		for _, path := range ignored {
+			if !stealth || !harnessOwned(path) {
+				s.Ignored = append(s.Ignored, path)
+			}
 		}
 	}
 	if t.Branch != "" {
@@ -102,6 +115,13 @@ func Inspect(t Tree, into string) (Status, error) {
 		s.State = "safe"
 	}
 	return s, nil
+}
+
+// harnessOwned reports whether an ignored path is a harness artifact under
+// docs/agents/, which stealth-mode retirement removes without a hold.
+func harnessOwned(ignored string) bool {
+	path := strings.TrimSuffix(filepath.ToSlash(ignored), "/")
+	return path == "docs/agents" || strings.HasPrefix(path, "docs/agents/")
 }
 
 func Landed(dir, rev, into string) bool {

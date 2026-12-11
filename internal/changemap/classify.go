@@ -35,6 +35,15 @@ var BuiltinCritical = []string{
 	"**/migrations/**",
 	"**/*.sql",
 	"**/Dockerfile",
+	"**/Dockerfile.*",
+	"**/docker-compose*.yml",
+	"**/*.prisma",
+	"**/.gitlab-ci.yml",
+	"**/helm/**",
+	"**/k8s/**",
+	"**/CODEOWNERS",
+	"**/auth/**",
+	"**/security/**",
 	"**/*.tf",
 }
 
@@ -46,9 +55,14 @@ var lockfiles = []string{
 var generatedPatterns = []string{"*.pb.go", "*_gen.go", "*.gen.*", "*_generated.*"}
 
 var (
-	testFilePatterns = []string{"*_test.go", "*.test.*", "*.spec.*"}
-	testDirs         = []string{"test", "tests", "__tests__", "testdata"}
-	docFilePatterns  = []string{"*.md", "*.mdx", "*.rst", "*.txt"}
+	testFilePatterns = []string{
+		"*_test.go", "*.test.*", "*.spec.*",
+		"test_*.py", "*_test.py", "*_spec.rb",
+		"*Test.java", "*Test.kt", "*Tests.swift",
+	}
+	testDirs        = []string{"test", "tests", "__tests__", "testdata"}
+	docFilePatterns = []string{"*.md", "*.mdx", "*.rst", "*.txt"}
+	instructionDirs = []string{"skills/", "roles/", ".claude/rules/", ".agents/"}
 )
 
 func Classify(file string, cfg Config) Result {
@@ -86,7 +100,7 @@ func Classify(file string, cfg Config) Result {
 	}
 
 	if base == "SKILL.md" || base == "AGENTS.md" || base == "CLAUDE.md" ||
-		((strings.HasPrefix(file, "skills/") || strings.HasPrefix(file, "roles/")) && matchesAny(docFilePatterns, base)) {
+		(underAny(file, instructionDirs) && matchesAny(docFilePatterns, base)) {
 		return Result{Tier: Structural, Reason: "agent instruction; read as executable"}
 	}
 
@@ -112,6 +126,15 @@ func Classify(file string, cfg Config) Result {
 func matchesAny(patterns []string, name string) bool {
 	for _, pattern := range patterns {
 		if ok, _ := path.Match(pattern, name); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func underAny(file string, dirs []string) bool {
+	for _, dir := range dirs {
+		if strings.HasPrefix(file, dir) {
 			return true
 		}
 	}

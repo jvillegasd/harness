@@ -11,6 +11,7 @@ import (
 	"github.com/jvillegasd/harness/internal/models"
 	"github.com/jvillegasd/harness/internal/resume"
 	"github.com/jvillegasd/harness/internal/review"
+	"github.com/jvillegasd/harness/internal/setup"
 	"github.com/jvillegasd/harness/internal/skills"
 	"github.com/jvillegasd/harness/internal/statusline"
 	"github.com/jvillegasd/harness/internal/tickets"
@@ -32,6 +33,7 @@ Commands:
   statusline Print the Claude Code status line for the payload on stdin
   resume     Print the task context a client restores after compaction
   models     Configure model tiers, resolve routes, and manage role overrides
+  setup      Configure this repository in tracker, local, or stealth mode
   change-map Classify this branch's changed files into review tiers
   review     Post review verdicts and keep review scratch
   worktree   Audit and retire linked worktrees without losing work
@@ -58,6 +60,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return statusline.Command(args[1:], os.Stdin, stdout, stderr)
 	case "models":
 		return models.Command(args[1:], stdout, stderr, install.ApplyAgents)
+	case "setup":
+		return setup.Command(args[1:], stdout, stderr)
 	case "change-map":
 		return changemap.Command(args[1:], stdout, stderr)
 	case "review":

@@ -65,6 +65,31 @@ func TestTicketsFrontierCommand(t *testing.T) {
 	}
 }
 
+func TestTicketsPublishRefusesLocalAndStealthModes(t *testing.T) {
+	t.Parallel()
+	dir := repo(t)
+	writeDraft(t, dir, "demo", "01-a.md", "01 Alpha", "none")
+	config := filepath.Join(dir, "docs", "agents", "harness.json")
+	writeRepoFile(t, dir, "docs/agents/harness.json", `{"mode": "local", "tracker": "github"}`)
+	if r := harness(t, dir, "tickets", "publish", "demo", "--dry-run"); r.code != 1 || !strings.Contains(r.stderr, "local") {
+		t.Errorf("local mode exited %d: %q %q", r.code, r.stdout, r.stderr)
+	}
+	if err := os.Remove(config); err != nil {
+		t.Fatal(err)
+	}
+
+	common := git(t, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	writeRepoFile(t, common, "harness/harness.json", `{"mode": "stealth"}`)
+	if r := harness(t, dir, "tickets", "publish", "demo", "--dry-run"); r.code != 1 || !strings.Contains(r.stderr, "stealth") {
+		t.Errorf("stealth mode exited %d: %q %q", r.code, r.stdout, r.stderr)
+	}
+
+	writeRepoFile(t, dir, "docs/agents/harness.json", `{"mode": "tracker", "tracker": "github"}`)
+	if r := harness(t, dir, "tickets", "publish", "demo", "--dry-run"); r.code != 0 {
+		t.Errorf("committed tracker mode did not win over stealth: %d %q", r.code, r.stderr)
+	}
+}
+
 func TestTicketsPublishCommand(t *testing.T) {
 	t.Parallel()
 	dir, _, run := prRepo(t)

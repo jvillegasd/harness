@@ -112,6 +112,12 @@ func changedTaskDocs(dir string) []string {
 // Exclude adds the task documents folder to the clone's info/exclude, which
 // the clone's worktrees share, so task documents stay local.
 func Exclude(dir string) error {
+	return ExcludePath(dir, "/"+tasksDir)
+}
+
+// ExcludePath adds one repo-relative ignore line to the clone's info/exclude,
+// which every worktree of the clone shares, so the path stays local.
+func ExcludePath(dir, line string) error {
 	path, err := run.Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return fmt.Errorf("not inside a git repository")
@@ -121,7 +127,6 @@ func Exclude(dir string) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	line := "/" + tasksDir
 	for _, l := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(l) == line {
 			return nil

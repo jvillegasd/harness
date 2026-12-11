@@ -53,9 +53,10 @@ const publishUsage = `Usage: harness tickets publish <feature-slug> [--dry-run]
 
 Publish the drafts in docs/agents/tickets/<feature-slug>/ as GitHub issues. It
 writes to the forge, so run it only when the human asked to publish; it grants
-no authority. It refuses, before any write, a repository whose
-docs/agents/harness.json does not select the github tracker and drafts that
-fail harness tickets check.
+no authority. It reads the effective repository config (committed first, then
+the stealth config in <git-common-dir>/harness/harness.json) and refuses,
+before any write, a repository in local or stealth mode, one that does not
+select the github tracker, and drafts that fail harness tickets check.
 
 Blockers are created before the tickets they block. Each issue takes the
 draft's title and its five sections, with Blocked by naming the published
@@ -261,8 +262,17 @@ func publish(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	c, err := ReadConfig(top)
-	if err == nil && c.Tracker != "github" {
-		err = fmt.Errorf("%s selects the %q tracker; publish writes only to github", ConfigPath, c.Tracker)
+	if err == nil {
+		switch c.Mode {
+		case "local":
+			err = fmt.Errorf("repository mode is local: ticket drafts stay under docs/agents/tickets/ and publish needs tracker mode")
+		case "stealth":
+			err = fmt.Errorf("repository mode is stealth: this clone keeps its harness config outside the repository and publish needs tracker mode")
+		default:
+			if c.Tracker != "github" {
+				err = fmt.Errorf("%s selects the %q tracker; publish writes only to github", ConfigPath, c.Tracker)
+			}
+		}
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "harness tickets publish: %v\n", err)

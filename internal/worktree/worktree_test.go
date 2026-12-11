@@ -160,6 +160,55 @@ func TestRetireKeepsAnUnlandedBranch(t *testing.T) {
 	}
 }
 
+func TestRetireRemovesStealthHarnessArtifactsWithoutAHold(t *testing.T) {
+	dir := repo(t)
+	path := branchTree(t, dir, "stealth")
+	squash(t, dir, "stealth")
+
+	common := runGit(t, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err := os.MkdirAll(filepath.Join(common, "harness"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(common, "harness", "harness.json"), `{"mode": "stealth"}`)
+	exclude := filepath.Join(common, "info", "exclude")
+	write(t, exclude, "/docs/agents/\n")
+
+	if err := os.MkdirAll(filepath.Join(path, "docs", "agents", "tasks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(path, "docs", "agents", "tasks", "note.md"), "task\n")
+
+	s, err := Inspect(tree(t, dir, path), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Ignored) != 0 || s.State != "safe" {
+		t.Errorf("stealth artifacts held the worktree: state %q ignored %v", s.State, s.Ignored)
+	}
+
+	write(t, filepath.Join(path, "build.log"), "output\n")
+	s, err = Inspect(tree(t, dir, path), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.State != "ignored" || !strings.Contains(strings.Join(s.Ignored, ","), "build.log") {
+		t.Errorf("an unrelated ignored file was not held: state %q ignored %v", s.State, s.Ignored)
+	}
+	if _, err := Retire(dir, path, Options{Into: "main"}); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "build.log") {
+		t.Fatalf("an unrelated ignored file did not refuse: %v", err)
+	}
+	if err := os.Remove(filepath.Join(path, "build.log")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Retire(dir, path, Options{Into: "main"}); err != nil {
+		t.Fatalf("stealth artifacts blocked retirement: %v", err)
+	}
+	if exists(path) {
+		t.Error("the worktree survived")
+	}
+}
+
 func TestRetireDetachedWorktree(t *testing.T) {
 	dir := repo(t)
 	parent := filepath.Dir(dir)
