@@ -16,6 +16,7 @@ const Rules = "roles/delegate.md"
 var Roles = []Role{
 	{Name: "executor", Definition: "roles/executor.md", Access: "implement", Tier: "standard"},
 	{Name: "code-search", Definition: "roles/code-search.md", Access: "read-search", Tier: "fast"},
+	{Name: "reader", Definition: "roles/reader.md", Access: "read-search", Tier: "fast", Generic: true},
 	{Name: "worker", Definition: "roles/worker.md", Access: "implement", Tier: "standard", Generic: true},
 	{Name: "reviewer", Definition: "skills/delivery/review/roles/reviewer.md", Access: "read-search", Tier: "high", Effort: "low"},
 	{Name: "review-bugs", Definition: "skills/delivery/review/roles/review-bugs.md", Access: "read-search", Lens: true},
@@ -86,8 +87,8 @@ func codexTail(level string) string {
 
 var gaps = []string{
 	"gap: claude: the executor keeps Bash, because a disallowedTools specifier removes the whole tool, so its commit, push, pull request, merge, and tracker limits are instructions only",
-	"gap: claude: a model parameter passed at launch overrides an agent's model frontmatter, and an availableModels allowlist substitutes a blocked model with a warning, so the policy allows the parameter only for the worker's resolved tier model and neither is enforced",
-	"gap: codex, opencode: a native launch by name keeps the installed agent's model, so the worker runs at its configured tier there unless T3 Code's delegate_task launches it at another",
+	"gap: claude: a model parameter passed at launch overrides an agent's model frontmatter, and an availableModels allowlist substitutes a blocked model with a warning, so the policy allows the parameter only for a generic role's resolved tier model and neither is enforced",
+	"gap: codex, opencode: a native launch by name keeps the installed agent's model, so a generic role runs at its configured tier there unless T3 Code's delegate_task launches it at another",
 	"gap: codex: an agent file inherits the parent's sandbox and approval policy, so a native Codex subagent's read-search and executor limits are instructions only",
 	"gap: opencode: the executor's bash denies match command prefixes, so the same action spelled another way is not denied",
 	"gap: t3: a role delegated through T3 Code's delegate_task runs as a fresh provider session that loads no installed role agent, and T3 has no read-only runtime mode, so its role definition and access limits travel in the brief as instructions only",

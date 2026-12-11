@@ -10,9 +10,9 @@ import (
 )
 
 var outputNames = []string{
-	"claude/code-search.md", "claude/executor.md", "claude/reviewer.md", "claude/review-bugs.md", "claude/review-risk.md", "claude/review-spec.md", "claude/worker.md",
-	"codex/code-search.toml", "codex/executor.toml", "codex/reviewer.toml", "codex/review-bugs.toml", "codex/review-risk.toml", "codex/review-spec.toml", "codex/worker.toml",
-	"opencode/code-search.md", "opencode/executor.md", "opencode/reviewer.md", "opencode/review-bugs.md", "opencode/review-risk.md", "opencode/review-spec.md", "opencode/worker.md",
+	"claude/code-search.md", "claude/executor.md", "claude/reader.md", "claude/reviewer.md", "claude/review-bugs.md", "claude/review-risk.md", "claude/review-spec.md", "claude/worker.md",
+	"codex/code-search.toml", "codex/executor.toml", "codex/reader.toml", "codex/reviewer.toml", "codex/review-bugs.toml", "codex/review-risk.toml", "codex/review-spec.toml", "codex/worker.toml",
+	"opencode/code-search.md", "opencode/executor.md", "opencode/reader.md", "opencode/reviewer.md", "opencode/review-bugs.md", "opencode/review-risk.md", "opencode/review-spec.md", "opencode/worker.md",
 }
 
 func temp(t *testing.T) string {
@@ -114,7 +114,7 @@ func TestOneDefinitionPerRolePerClient(t *testing.T) {
 		t.Fatalf("generate exited %d: %s", code, stderr)
 	}
 	if len(treeOf(t, out)) != len(outputNames) {
-		t.Fatalf("generated %v", treeOf(t, out))
+		t.Errorf("generated %d files, want %d", len(treeOf(t, out)), len(outputNames))
 	}
 	for _, name := range outputNames {
 		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
@@ -146,7 +146,7 @@ func TestEachClientGetsItsControls(t *testing.T) {
 	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
 		t.Fatalf("generate exited %d: %s", code, stderr)
 	}
-	for _, role := range []string{"reviewer"} {
+	for _, role := range []string{"reviewer", "reader"} {
 		claude := readFile(t, filepath.Join(out, "claude", role+".md"))
 		opencode := readFile(t, filepath.Join(out, "opencode", role+".md"))
 		codex := readFile(t, filepath.Join(out, "codex", role+".toml"))
@@ -234,6 +234,14 @@ func TestOnlyTheExecutorMayImplement(t *testing.T) {
 
 func TestCheckDetectsWidening(t *testing.T) {
 	mutations := []struct{ path, old, new string }{
+		{"claude/reader.md", "  PreToolUse:", "  PostToolUse:"},
+		{"claude/reader.md", `          command: '"$HOME/.local/bin/harness" models read-guard || exit 2'` + "\n", ""},
+		{"claude/reader.md", "tools: Read, Grep, Glob, Bash, Skill\n", "tools: Read, Grep, Glob, Bash, Skill, Edit\n"},
+		{"opencode/reader.md", "  grep: allow\n", "  grep: allow\n  edit: allow\n"},
+		{"codex/reader.toml", "apps = false", "apps = true"},
+		{"claude/worker.md", "disallowedTools: Agent\n", ""},
+		{"opencode/worker.md", "  task: deny\n", "  task: allow\n"},
+		{"codex/worker.toml", "developer_instructions = ", "sandbox_mode = \"danger-full-access\"\ndeveloper_instructions = "},
 		{"claude/reviewer.md", "permissionMode: dontAsk\n", "permissionMode: bypassPermissions\n"},
 		{"claude/reviewer.md", "tools: Read, Grep, Glob, Bash, Skill\n", ""},
 		{"opencode/reviewer.md", "  \"*\": deny", "  \"*\": allow"},
@@ -726,6 +734,18 @@ func TestEveryRoleEndsWithTheDelegateRules(t *testing.T) {
 		if !strings.HasSuffix(strings.TrimSpace(text), rules) {
 			t.Errorf("%s does not end with the delegate rules", name)
 		}
+	}
+}
+
+func TestReaderInstructionsContainOnlyAccessAndDelegateRules(t *testing.T) {
+	out := temp(t)
+	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
+		t.Fatalf("generate exited %d: %s", code, stderr)
+	}
+	body, ok := CodexInstructions(readFile(t, filepath.Join(out, "codex", "reader.toml")))
+	rules := strings.TrimSpace(readFile(t, filepath.Join(repoRoot(), Rules)))
+	if !ok || body != "## Access\n\n"+access+"\n\n"+rules {
+		t.Errorf("reader instructions should contain only the canonical access rules and shared delegate rules; got %q", body)
 	}
 }
 
