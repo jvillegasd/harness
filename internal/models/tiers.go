@@ -52,8 +52,10 @@ var retiredPresets = map[string]bool{"performance": true, "economy": true, "dive
 // Binding is the client that serves a tier, and any model named for a
 // client instead of the tier's newest.
 type Binding struct {
-	Client string            `json:"client,omitempty"`
-	Models map[string]string `json:"models,omitempty"`
+	Client    string            `json:"client,omitempty"`
+	Models    map[string]string `json:"models,omitempty"`
+	Effort    string            `json:"effort,omitempty"`
+	Fallbacks []string          `json:"fallbacks,omitempty"`
 }
 
 // binding is the tier's binding with the preset's client filled in.
@@ -61,7 +63,7 @@ func (c Choice) binding(tier string) (Binding, string) {
 	preset := c.preset()
 	b, set := c.Tiers[tier]
 	source := "preset:" + preset
-	if set {
+	if set && b.Client != "" {
 		source = "set"
 	}
 	if b.Client == "" {
@@ -206,6 +208,15 @@ func checkBinding(tier string, b Binding) error {
 	if b.Client != "" && !slices.Contains(Clients, b.Client) {
 		return fmt.Errorf("unknown client %q; choose %s", b.Client, strings.Join(Clients, ", "))
 	}
+	if !knownEffort(b.Effort) {
+		return fmt.Errorf("unknown effort %q", b.Effort)
+	}
+	if err := checkClients(b.Fallbacks, "fallback"); err != nil {
+		return err
+	}
+	if (b.Client == "opencode" || slices.Contains(b.Fallbacks, "opencode")) && b.Models["opencode"] == "" {
+		return fmt.Errorf("opencode requires a pinned model for %s; use --client opencode --model <provider/model>", tier)
+	}
 	for client, model := range b.Models {
 		if err := modelShape(client, model); err != nil {
 			return fmt.Errorf("%s: %v", tier, err)
@@ -268,9 +279,9 @@ func setPreset(choice Choice, args []string) (Choice, error) {
 	return choice, nil
 }
 
-// setTier applies `tier set <tier> --client <c> [--model <m>]`.
+// setTier applies a partial edit to the stored tier binding.
 func setTier(choice Choice, args []string, cat *Catalog) (Choice, error) {
-	const want = "tier set takes <tier> --client <c> [--model <m>]"
+	const want = "tier set takes <tier> [--client <c>] [--model <m>] [--effort <e>] [--fallback <c1,c2,...>]"
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		return choice, errors.New(want)
 	}
@@ -279,7 +290,9 @@ func setTier(choice Choice, args []string, cat *Catalog) (Choice, error) {
 	fs.SetOutput(io.Discard)
 	client := fs.String("client", "", "")
 	model := fs.String("model", "", "")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 || *client == "" {
+	effort := fs.String("effort", "", "")
+	cascade := fs.String("fallback", "", "")
+	if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
 		return choice, errors.New(want)
 	}
 	if err := knownTier(tier); err != nil {
@@ -288,35 +301,56 @@ func setTier(choice Choice, args []string, cat *Catalog) (Choice, error) {
 		}
 		return choice, err
 	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if len(given) == 0 || (given["client"] && *client == "") || (given["model"] && *client == "") {
+		return choice, errors.New(want)
+	}
 	b := choice.Tiers[tier]
-	b.Client = *client
+	if *client != "" {
+		b.Client = *client
+	}
+	primary := cmp.Or(b.Client, Presets[choice.preset()][tier])
+	if given["effort"] {
+		b.Effort = *effort
+	}
+	if given["fallback"] {
+		b.Fallbacks = clientList(*cascade)
+		if slices.Contains(b.Fallbacks, primary) {
+			return choice, fmt.Errorf("duplicate client %q: already the primary client", primary)
+		}
+	} else if *client != "" && slices.Contains(b.Fallbacks, primary) {
+		b.Fallbacks = slices.DeleteFunc(slices.Clone(b.Fallbacks), func(c string) bool { return c == primary })
+	}
 	if *model != "" {
-		if err := modelShape(*client, *model); err != nil {
-			return choice, err
-		}
-		if err := Runnable(*client, *model, "", cat); err != nil {
-			return choice, err
-		}
 		b.Models = maps.Clone(b.Models)
 		if b.Models == nil {
 			b.Models = map[string]string{}
 		}
 		b.Models[*client] = *model
-	} else if b.Models[*client] != "" {
+	} else if *client != "" && *client != "opencode" && b.Models[*client] != "" {
 		b.Models = maps.Clone(b.Models)
 		delete(b.Models, *client)
 	}
 	if err := checkBinding(tier, b); err != nil {
 		return choice, err
 	}
-	if *client == "opencode" && b.Models["opencode"] == "" {
-		return choice, fmt.Errorf("opencode has no tier names; serve %s with --model <provider/model>", tier)
-	}
 	choice.Tiers = maps.Clone(choice.Tiers)
 	if choice.Tiers == nil {
 		choice.Tiers = map[string]Binding{}
 	}
 	choice.Tiers[tier] = b
+	if *model != "" || (given["effort"] && b.Effort != "") {
+		model, err := choice.Model(tier, primary, cat)
+		if err != nil {
+			return choice, err
+		}
+		if given["effort"] && b.Effort != "" {
+			if err := Runnable(primary, model, b.Effort, cat); err != nil {
+				return choice, err
+			}
+		}
+	}
 	return choice, nil
 }
 

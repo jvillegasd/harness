@@ -31,7 +31,7 @@ Commands:
   skills     Manage the reviewed third-party skill locks
   statusline Print the Claude Code status line for the payload on stdin
   resume     Print the task context a client restores after compaction
-  models     Choose each delegated role's client, model, and effort
+  models     Configure model tiers, resolve routes, and manage role overrides
   change-map Classify this branch's changed files into review tiers
   review     Post review verdicts and keep review scratch
   worktree   Audit and retire linked worktrees without losing work

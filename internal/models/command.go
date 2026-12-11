@@ -13,9 +13,9 @@ import (
 	"github.com/jvillegasd/harness/internal/ui"
 )
 
-const usage = `usage: harness models [show|reset|tier <command>|role <command>]
+const usage = `usage: harness models [show|reset|route <tier>|tier <command>|role <command>]
 
-A tier is a kind of work, served by one client and model. A role runs at a tier,
+A tier is a kind of work with a primary client, model, effort, and client fallbacks. A role runs at a tier,
 and may run on another client or at another effort.
 
   (no arguments, in a terminal)                 Pick a preset, or set tiers and roles one by one
@@ -23,10 +23,14 @@ and may run on another client or at another effort.
   reset                                         Drop every tier and role setting
 
 Tiers: which client and model serve each kind of work
-  tier show [--json]                            Print each tier's client and model
+  tier show [--json]                            Print each tier's client, model, effort, and fallbacks
   tier preset <name>                            Choose which client serves each tier: balanced (default), claude, codex, antigravity
-  tier set <tier> --client <c> [--model <m>]    Serve a tier from a client, on a named model or the tier's newest
+  tier set <tier> [--client <c>] [--model <m>] [--effort <e>] [--fallback <c1,c2,...>]
+                                                Set tier routing defaults; --effort= and --fallback= restore defaults
   tier reset [<tier>]                           Drop one tier's setting, or every tier setting and the preset
+
+  route <tier> [--client <c>] [--effort <e>] [--other-family <current-client>] [--exclude <c1,c2>] [--json]
+                                                Resolve a runnable model in cascade order
 
 Roles: which tier, client, and effort each role runs at
   role show [--json]                            Print each role's tier, client, model, effort, and source
@@ -122,6 +126,8 @@ func run(path string, args []string, stdout io.Writer) (bool, error) {
 	switch args[0] {
 	case "tier":
 		return tierCommand(path, args[1:], stdout)
+	case "route":
+		return false, routeCommand(path, args[1:], stdout)
 	case "role":
 		return roleCommand(path, args[1:], stdout)
 	case "show":

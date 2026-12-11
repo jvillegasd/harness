@@ -255,3 +255,89 @@ func shown(t *testing.T, base string) string {
 	}
 	return b.String()
 }
+
+func TestModelsTierRouting(t *testing.T) {
+	t.Parallel()
+	base := modelsBase(t)
+	run := func(args ...string) result {
+		t.Helper()
+		return runModels(t, base, args...)
+	}
+	checkRoute := func(tier, client, model, effort string, notes []string, flags ...string) {
+		t.Helper()
+		r := ok(t, run(append([]string{"route", tier, "--json"}, flags...)...), "route")
+		var got map[string]any
+		if err := json.Unmarshal([]byte(r.stdout), &got); err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range map[string]string{"tier": tier, "client": client, "model": model, "effort": effort} {
+			if got[key] != want {
+				t.Errorf("route %v: %s = %v, want %s", flags, key, got[key], want)
+			}
+		}
+		if len(got) != 7 || got["source"] == nil || got["fallbacks"] == nil {
+			t.Errorf("route has wrong fields: %v", got)
+		}
+		for _, want := range notes {
+			if !strings.Contains(fmt.Sprint(got["note"]), want) {
+				t.Errorf("route %v: note %q lacks %q", flags, got["note"], want)
+			}
+		}
+	}
+	checkRoute("high", "claude", "opus", "medium", nil)
+	checkRoute("fast", "claude", "haiku", "", []string{"client default"})
+	checkRoute("heavy", "claude", "opus", "medium", []string{"codex unavailable"}, "--client", "codex")
+	ok(t, run("tier", "set", "high", "--client", "claude", "--fallback", "antigravity,codex", "--effort", "medium"), "set high")
+	ok(t, run("tier", "set", "high", "--effort", "high"), "update effort")
+	ok(t, run("tier", "set", "high", "--fallback", "antigravity,codex"), "update fallbacks")
+	var show struct {
+		Tiers []struct {
+			Tier, Client, Effort string
+			Fallbacks            []string
+		}
+	}
+	r := ok(t, run("tier", "show", "--json"), "tier show")
+	if err := json.Unmarshal([]byte(r.stdout), &show); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, tier := range show.Tiers {
+		if tier.Tier == "high" {
+			found = true
+			if tier.Client != "claude" || tier.Effort != "high" || strings.Join(tier.Fallbacks, ",") != "antigravity,codex" {
+				t.Errorf("high tier = %+v", tier)
+			}
+		}
+	}
+	if !found {
+		t.Error("tier show lacks the high tier")
+	}
+	for _, want := range []string{"effort", "antigravity > codex"} {
+		if r := ok(t, run("show"), "show"); !strings.Contains(r.stdout, want) {
+			t.Errorf("show lacks %q", want)
+		}
+	}
+	checkRoute("high", "antigravity", "gemini-4-neon", "high", []string{"claude"}, "--other-family", "claude")
+	checkRoute("high", "codex", "gpt-6.1-sol", "low", []string{"claude", "antigravity"}, "--other-family", "claude", "--exclude", "antigravity", "--effort", "low")
+	checkRoute("high", "claude", "opus", "high", []string{"no other", "antigravity", "codex"}, "--other-family", "claude", "--exclude", "antigravity,codex")
+	checkRoute("high", "codex", "gpt-6.1-sol", "", []string{"client default"}, "--client", "codex", "--effort", "minimal")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"tier", "set", "high", "--effort", "ultra"}, "effort"},
+		{[]string{"tier", "set", "high", "--fallback", "agy"}, "agy"},
+		{[]string{"tier", "set", "high", "--fallback", "codex,codex"}, "duplicate"},
+		{[]string{"tier", "set", "high", "--fallback", "opencode"}, "model"},
+		{[]string{"route", "high", "--exclude", "claude,codex,antigravity"}, "claude"},
+		{[]string{"route", "heavy", "--client", "codex", "--exclude", "claude,antigravity"}, "codex unavailable"},
+	} {
+		if r := run(tc.args...); r.code == 0 || !strings.Contains(r.stderr, tc.want) {
+			t.Errorf("%v = %+v, want failure mentioning %q", tc.args, r, tc.want)
+		}
+	}
+	ok(t, run("tier", "set", "high", "--client", "opencode", "--model", "openai/gpt-5.6-sol"), "pin OpenCode model")
+	ok(t, run("tier", "set", "high", "--client", "codex", "--fallback", "opencode,claude"), "set pinned OpenCode fallback")
+	checkRoute("high", "opencode", "openai/gpt-5.6-sol", "high", []string{"codex excluded"}, "--exclude", "codex")
+	checkRoute("high", "claude", "opus", "high", []string{"codex", "opencode", "same model family"}, "--other-family", "codex")
+}
