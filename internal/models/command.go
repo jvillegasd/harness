@@ -39,7 +39,7 @@ Roles: which tier, client, and effort each role runs at
   role reset [<role>]                           Drop one role's override, or every override
   role resolve <role> [--tier <t>] [--client <c>] [--effort <e>] [--json]
                                                 Print the model the role launches on; --tier, --client,
-                                                and --effort are the worker's launch choices
+                                                and --effort are launch choices for reader and worker
 
 Tiers, strongest first: heavy (system design, architecture), high (defects, engineering, analysis),
 standard (scoped work with tests), fast (classification, gathering data in volume, boilerplate).

@@ -312,7 +312,7 @@ func resolve(choice Choice, args []string, stdout io.Writer) error {
 	}
 	if launch != (Launch{}) {
 		if !role(name).Generic {
-			return fmt.Errorf("%s runs at its configured tier; only a generic role (worker) takes --tier, --client, or --effort at launch", name)
+			return fmt.Errorf("%s runs at its configured tier; only generic roles (reader and worker) take --tier, --client, or --effort at launch", name)
 		}
 		if err := checkOverride(Override{Tier: launch.Tier, Client: launch.Client, Effort: launch.Effort}); err != nil {
 			return err
