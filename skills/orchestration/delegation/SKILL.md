@@ -53,7 +53,7 @@ Pass `--effort <e>` only when the work needs more than the tier's configured def
 
    It returns `{tier, client, model, effort, source, note, fallbacks}`. Use the client, model, and effort it returns, and say its `note` when it has one (a tier that fell back, an effort the client does not take). A non-zero exit means no client in the cascade can run: do work that does not need independence inline and say so, and report independence-required work unverified.
 
-2. Launch where it routes. When the routed client is this session's client, launch the installed profile natively: Claude Code's Agent tool, a Codex subagent spawned by the profile's name, or OpenCode's `task`. The Agent tool takes no effort and no full model id, so a launch whose routed model or effort differs from what is installed goes through step 3. Without T3 Code, launch at what is installed and report what was not applied.
+2. Launch where it routes. When the routed client is this session's client, launch the installed profile natively: Claude Code's Agent tool (passing the routed model alias `fable`, `opus`, `sonnet`, or `haiku`), a Codex subagent spawned by the profile's name, or OpenCode's `task`. The Agent tool takes no effort and no full model id, and native Codex/OpenCode launches keep their installed model, so a launch whose routed full model id or effort differs from what is installed goes through step 3. Without T3 Code, launch at what is installed and report what was not applied.
 
 3. Otherwise, in a T3 Code session, start it with `delegate_task`:
    - `target.providerInstanceId` is `claudeAgent`, `codex`, `opencode`, or `antigravity` for the routed client.
@@ -63,9 +63,11 @@ Pass `--effort <e>` only when the work needs more than the tier's configured def
    - The child loads no installed profile, so open its brief with the profile's installed definition (such as `~/.claude/agents/reader.md`) before the task. Its access limits are then instructions only.
    - Wait for the completion wake-up instead of polling, and `task_cancel` a delegate you no longer need.
 
-4. After a `reader` launched through `delegate_task` reports, run `git status --porcelain` in the checkout it read and compare it with the state before launch: the child has no read-only runtime, so its access limits are instructions only. Report any change it made and keep it out of the branch; that reader's result is unverified.
+4. Outside T3 Code, when the routed client is another client this session cannot reach, re-route with `--exclude <unreachable-client>`. If no reachable client remains in the cascade, run non-independent work inline and report the skipped clients; report independence-required work unverified (except `review`'s explicit `single-family` mode under `autopilot`).
 
-5. On a quota or rate-limit error, remember that client as exhausted for this session only, re-route with `--exclude <every exhausted client>`, and launch the new result. Report each skipped client. Never edit tier settings or write to `~/.harness/state.json`. When the whole cascade is exhausted, do work that does not need independence inline and report the exhausted clients; report independence-required work unverified.
+5. After a `reader` launched through `delegate_task` reports, record and compare `git rev-parse HEAD` and `git status --porcelain --ignored` in the checkout before and after launch: the child has no read-only runtime, so its access limits are instructions only. Report any change it made and keep it out of the branch; that reader's result is unverified.
+
+6. On a quota or rate-limit error, remember that client as exhausted for this session only, re-route with `--exclude <every exhausted client>`, and launch the new result. Report each skipped client. Never edit tier settings or write to `~/.harness/state.json`. When the whole cascade is exhausted, do work that does not need independence inline and report the exhausted clients; report independence-required work unverified (except `review`'s `single-family` mode under `autopilot`).
 
 ## Effort and escalation
 
