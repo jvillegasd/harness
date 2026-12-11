@@ -21,7 +21,7 @@ jvillegasd-mode's Deciding and getting stuck rules run the work, with one change
 
 A broken skill, a missing tool, or an environment defect is friction, not a detour. This replaces the mode's broken-skill trigger and its discovery default for the run: do not branch and open a side pull request for it mid-task, and do not silently work around it.
 
-1. Append one structured entry to `docs/agents/tasks/friction.jsonl` (create the directory and file when absent), one JSON object per line:
+1. Append one structured entry to `<git-common-dir>/harness/friction.jsonl` (resolve `<git-common-dir>` with `git rev-parse --path-format=absolute --git-common-dir`, creating the directory and file when absent), one JSON object per line:
 
    ```json
    {"at":"<ISO-8601 UTC>","unit":"<task or slice>","phase":"<playbook step>","kind":"broken-skill|missing-tool|environment","what":"<what broke, one line>","evidence":"<command and exit status, or skill path>","impact":"continued|parked","disposition":"<workaround, or why parked>"}
@@ -29,7 +29,7 @@ A broken skill, a missing tool, or an environment defect is friction, not a deto
 2. Secret-free means no secrets, tokens, credentials, environment values, file contents, or pasted command output. Name the command and its exit status instead, and never copy a config dump.
 3. Continue the unit with a safe workaround when one exists, and write the workaround into `disposition`. Append one entry per distinct problem, not one per retry.
 4. When no workaround exists, park the unit with `checkpoint`'s Pause (a `wip:` commit and the next action) and the friction entry, then move to the next unit.
-5. Leave the log on the run's own branch or in the excluded path (in a stealth repository `docs/agents/` is already excluded); never commit it as its own side pull request. Report every entry in the reply, and fix the underlying skill or tool as a follow-up after the run.
+5. Keep the log in `<git-common-dir>/harness/friction.jsonl` so it survives worktree retirement and never lands in a product pull request or a mid-task side pull request. Report every entry in the reply, and fix the underlying skill or tool as a follow-up after the run.
 
 ## Pace against the clock
 
