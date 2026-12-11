@@ -21,10 +21,13 @@ var presetNotes = map[string]string{
 }
 
 const (
-	visibleRows = 15
-	keep        = "keep"
-	newest      = "newest"
-	reset       = "reset"
+	visibleRows    = 15
+	keep           = "keep"
+	newest         = "newest"
+	reset          = "reset"
+	tierDefault    = "tier default"
+	automatic      = "automatic"
+	applyFallbacks = "apply"
 )
 
 const (
@@ -35,6 +38,8 @@ const (
 	stepRoleTier
 	stepRoleClient
 	stepRoleEffort
+	stepTierEffort
+	stepTierFallback
 )
 
 type picker struct {
@@ -44,6 +49,7 @@ type picker struct {
 	choice             Choice
 	name, tier, client string
 	sets               [][]string
+	fallbacks          []string
 	done               bool
 	style              ui.Style
 	// refused is why the last pick could not be applied; the picker stays on its step.
@@ -112,23 +118,48 @@ func (p picker) options() []string {
 		return out
 	case stepRoleEffort:
 		r := p.pending().Resolve(p.name, Launch{}, p.catalog)
-		switch r.Client {
-		case "claude":
-			if efforts, ok := claudeEfforts[r.Model]; ok {
-				return efforts
-			}
-		case "codex":
-			return p.catalog.CodexEfforts(r.Model)
-		case "antigravity":
-			return p.catalog.AntigravityEfforts(r.Model)
-		case "opencode":
-			if strings.HasPrefix(r.Model, "openai/") {
-				return openaiEfforts
+		return p.efforts(r.Client, r.Model)
+	case stepTierEffort:
+		c := p.applied()
+		b, _ := c.binding(p.name)
+		model, err := c.Model(p.name, b.Client, p.catalog)
+		if err != nil {
+			return []string{tierDefault}
+		}
+		efforts := p.efforts(b.Client, model)
+		return append([]string{tierDefault}, slices.DeleteFunc(slices.Clone(efforts), func(e string) bool { return e == "" })...)
+	case stepTierFallback:
+		b, _ := p.applied().binding(p.name)
+		out := []string{automatic}
+		if len(p.fallbacks) > 0 {
+			out = append(out, applyFallbacks)
+		}
+		for _, client := range defaultCascade {
+			if client != b.Client && !slices.Contains(p.fallbacks, client) && (client != "opencode" || b.Models[client] != "") {
+				out = append(out, client)
 			}
 		}
-		return []string{""}
+		return out
 	}
 	return append(presetNames(), "custom")
+}
+
+func (p picker) efforts(client, model string) []string {
+	switch client {
+	case "claude":
+		if efforts, ok := claudeEfforts[model]; ok {
+			return efforts
+		}
+	case "codex":
+		return p.catalog.CodexEfforts(model)
+	case "antigravity":
+		return p.catalog.AntigravityEfforts(model)
+	case "opencode":
+		if strings.HasPrefix(model, "openai/") {
+			return openaiEfforts
+		}
+	}
+	return []string{""}
 }
 
 // applied is the choice with every pending set applied.
@@ -185,24 +216,36 @@ func (p picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return p, tea.Quit
 		}
 		p.step, p.cursor = back, 0
+	case "e", "f":
+		if p.step == stepTierClient {
+			p.cursor = 0
+			p.step = stepTierEffort
+			if key.String() == "f" {
+				p.step, p.fallbacks = stepTierFallback, nil
+			}
+		}
 	case "up", "k":
 		p.cursor = max(p.cursor-1, 0)
 	case "down", "j":
 		p.cursor = min(p.cursor+1, len(p.options())-1)
 	case "enter":
-		return p.pick(p.options()[p.cursor])
+		if options := p.options(); len(options) > 0 {
+			return p.pick(options[p.cursor])
+		}
 	}
 	return p, nil
 }
 
 // backSteps is the step esc returns to from each step.
 var backSteps = map[int]int{
-	stepName:       stepMenu,
-	stepTierClient: stepName,
-	stepTierModel:  stepTierClient,
-	stepRoleTier:   stepName,
-	stepRoleClient: stepRoleTier,
-	stepRoleEffort: stepRoleClient,
+	stepName:         stepMenu,
+	stepTierClient:   stepName,
+	stepTierModel:    stepTierClient,
+	stepRoleTier:     stepName,
+	stepRoleClient:   stepRoleTier,
+	stepRoleEffort:   stepRoleClient,
+	stepTierEffort:   stepTierClient,
+	stepTierFallback: stepTierClient,
 }
 
 func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
@@ -254,6 +297,20 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 		p.step = stepRoleEffort
 	case stepRoleEffort:
 		return p.queue(stepRoleEffort, at, p.roleSets(opt)...)
+	case stepTierEffort:
+		if opt == tierDefault {
+			opt = ""
+		}
+		return p.queue(stepTierEffort, at, []string{"tier", "set", p.name, "--effort", opt})
+	case stepTierFallback:
+		switch opt {
+		case automatic:
+			return p.queue(stepTierFallback, at, []string{"tier", "set", p.name, "--fallback", ""})
+		case applyFallbacks:
+			return p.queue(stepTierFallback, at, []string{"tier", "set", p.name, "--fallback", strings.Join(p.fallbacks, ",")})
+		default:
+			p.fallbacks = slices.Concat(p.fallbacks, []string{opt})
+		}
 	}
 	return p, nil
 }
@@ -320,6 +377,8 @@ var stepTitles = []string{
 	"tier for %s",
 	"client for %s, or keep the tier's",
 	"effort for %s",
+	"tier effort for %s",
+	"select fallbacks for %s in order",
 }
 
 // View draws the step with the ui design system: a title, the options with
@@ -357,6 +416,12 @@ func (p picker) View() tea.View {
 		for _, line := range p.presetPreview(opts[p.cursor]) {
 			b.WriteString(line + "\n")
 		}
+	}
+	if p.step == stepTierClient {
+		b.WriteString("\n" + s.Dim("e edit effort  f edit fallback order") + "\n")
+	}
+	if p.step == stepTierFallback {
+		b.WriteString("\n" + s.Dim("new order "+cmp.Or(strings.Join(p.fallbacks, " > "), "none selected")) + "\n")
 	}
 	if p.refused != "" {
 		b.WriteString("\n" + s.Warn(p.refused) + "\n")
@@ -457,7 +522,8 @@ func (p picker) detail(opt string) string {
 		case slices.Contains(Tiers, opt):
 			b, _ := c.binding(opt)
 			model, _ := c.Model(opt, b.Client, p.catalog)
-			return s.Dim(ui.Pad("", 10)+ui.Pad(b.Client, 6)+" › "+cmp.Or(model, "unavailable")) + mark
+			return s.Dim(ui.Pad("", 10)+ui.Pad(b.Client, 6)+" › "+cmp.Or(model, "unavailable")+
+				"  effort "+tierEffort(opt, b)+"  fallbacks "+cmp.Or(strings.Join(c.cascade(opt, b, p.catalog), " > "), "none")) + mark
 		case opt == "save":
 			if len(p.sets) == 1 {
 				return s.Dim("write 1 pending change")

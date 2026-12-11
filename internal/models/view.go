@@ -17,11 +17,13 @@ import (
 // print: one report, drawn with the ui design system or encoded as JSON.
 
 type tierView struct {
-	Tier    string `json:"tier"`
-	Client  string `json:"client"`
-	Model   string `json:"model"`
-	Source  string `json:"source"`
-	Problem string `json:"problem,omitempty"`
+	Effort    string   `json:"effort"`
+	Fallbacks []string `json:"fallbacks"`
+	Tier      string   `json:"tier"`
+	Client    string   `json:"client"`
+	Model     string   `json:"model"`
+	Source    string   `json:"source"`
+	Problem   string   `json:"problem,omitempty"`
 	// Fallback is the tier its roles fall back to when its model is not listed.
 	Fallback string `json:"fallback,omitempty"`
 	// Others is what each other client runs at this tier, for a role set to
@@ -101,7 +103,8 @@ func (c Choice) report(cat *Catalog) report {
 	for _, tier := range Tiers {
 		b, source := c.binding(tier)
 		model, err := c.Model(tier, b.Client, cat)
-		v := tierView{Tier: tier, Client: b.Client, Model: cmp.Or(model, "unavailable"), Source: source, Problem: problem(err)}
+		v := tierView{Tier: tier, Client: b.Client, Model: cmp.Or(model, "unavailable"), Source: source, Problem: problem(err),
+			Effort: tierEffort(tier, b), Fallbacks: c.cascade(tier, b, cat)}
 		if next, ok := fallback[tier]; ok && errors.Is(err, ErrNotListed) {
 			v.Fallback = next
 		}
@@ -233,6 +236,7 @@ func drawCards(s ui.Style, rep report, w io.Writer) {
 				pairs = append(pairs, [2]string{"with " + name, drawChoice(s, t.Presets[name], t.alternatives[name])})
 			}
 		}
+		pairs = append(pairs, [2]string{"effort", t.Effort}, [2]string{"fallbacks", cmp.Or(strings.Join(t.Fallbacks, " > "), "none")})
 		lines := s.Fields(pairs...)
 		fmt.Fprintln(w, lines[0])
 		if t.Problem != "" {

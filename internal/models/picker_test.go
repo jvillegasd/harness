@@ -72,9 +72,9 @@ func antigravityCatalogOf() *Catalog {
 			"gemini-4-carbon":   {"low", "medium", "high"},
 			"gemini-4-hydrogen": {"low", "medium", "high"},
 		},
-		agyDone:      true,
-		codexErr:     errors.New("codex missing"), codexDone: true,
-		opencodeErr:  errors.New("opencode missing"), opencodeDone: true,
+		agyDone:  true,
+		codexErr: errors.New("codex missing"), codexDone: true,
+		opencodeErr: errors.New("opencode missing"), opencodeDone: true,
 	}
 }
 
@@ -316,5 +316,29 @@ func TestPickerOffersAntigravityModelsAndEfforts(t *testing.T) {
 	efforts := choose(t, choose(t, choose(t, choose(t, fresh(antigravityCatalogOf()), "custom"), "reviewer"), keep), "antigravity")
 	if got := efforts.options(); !slices.Equal(got, []string{"", "low", "medium", "high", "xhigh"}) {
 		t.Errorf("antigravity efforts offered %v", got)
+	}
+}
+
+func TestPickerEditsTierEffortAndOrderedFallbacks(t *testing.T) {
+	path := statePath(t)
+	cat := codexCatalogOf()
+	cat.antigravity = []string{"gemini-4-neon"}
+	cat.antigravityErr = nil
+	p := choose(t, choose(t, fresh(cat), "custom"), "high")
+	p = drive(t, p, tea.KeyPressMsg{Code: 'e', Text: "e"})
+	p = choose(t, p, "high")
+	p = choose(t, p, "high")
+	p = drive(t, p, tea.KeyPressMsg{Code: 'f', Text: "f"})
+	p = choose(t, choose(t, choose(t, p, "codex"), "antigravity"), "apply")
+	if view := p.View().Content; !strings.Contains(view, "effort high") || !strings.Contains(view, "codex > antigravity") {
+		t.Errorf("picker lacks updated routing settings:\n%s", view)
+	}
+	p = choose(t, p, "save")
+	if wrote, err := p.save(path); err != nil || !wrote {
+		t.Fatalf("save: wrote=%v, err=%v", wrote, err)
+	}
+	c, err := Load(path)
+	if err != nil || c.Tiers["high"].Effort != "high" || !slices.Equal(c.Tiers["high"].Fallbacks, []string{"codex", "antigravity"}) {
+		t.Errorf("loaded %+v, err=%v", c, err)
 	}
 }

@@ -185,7 +185,7 @@ func TestSetRejectsInvalidValuesWithoutWriting(t *testing.T) {
 		"effort the model lacks":      {"role", "set", "code-search", "--effort", "high"},
 		"effort the codex model lack": {"role", "set", "executor", "--client", "codex", "--effort", "ultra"},
 		"tier without a client":       {"tier", "set", "high", "--model", "opus"},
-		"tier given an effort":        {"tier", "set", "high", "--client", "claude", "--effort", "high"},
+		"unsupported tier effort":     {"tier", "set", "high", "--client", "claude", "--effort", "ultra"},
 		"unlisted codex model":        {"tier", "set", "high", "--client", "codex", "--model", "gpt-nope"},
 		"hidden codex model":          {"tier", "set", "high", "--client", "codex", "--model", "gpt-9-sol"},
 		"unlisted antigravity model":  {"tier", "set", "high", "--client", "antigravity", "--model", "gemini-nope"},
