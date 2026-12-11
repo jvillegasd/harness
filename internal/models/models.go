@@ -1,6 +1,7 @@
-// Package models holds the human's model choice: which client and model
-// serve each tier (tiers.go), and which tier, client, and effort each role
-// runs at (roles.go), stored under the "models" key of ~/.harness/state.json.
+// Package models holds the human's model choice: which client, model,
+// effort, and fallbacks serve each tier (tiers.go), routed per launch by
+// `harness models route` (routing.go) and rendered into the reader and worker
+// profiles (roles.go), stored under the "models" key of ~/.harness/state.json.
 package models
 
 import (
@@ -10,11 +11,11 @@ import (
 	"github.com/jvillegasd/harness/internal/statefile"
 )
 
-// Choice is the stored choice: a preset and tier bindings, and role overrides.
+// Choice is the stored choice: a preset and tier bindings. A "roles" block
+// older versions saved is not read, so Load drops it and Save omits it.
 type Choice struct {
-	Preset string              `json:"preset,omitempty"`
-	Tiers  map[string]Binding  `json:"tiers,omitempty"`
-	Roles  map[string]Override `json:"roles,omitempty"`
+	Preset string             `json:"preset,omitempty"`
+	Tiers  map[string]Binding `json:"tiers,omitempty"`
 }
 
 func StatePath(home string) string { return statefile.Path(home) }
@@ -65,25 +66,6 @@ func Load(path string) (Choice, error) {
 			return Choice{}, fmt.Errorf("%s: %v; run `harness models tier reset`", path, err)
 		}
 	}
-	for name, ov := range c.Roles {
-		if retired[name] {
-			delete(c.Roles, name)
-			continue
-		}
-		if err := knownRole(name); err != nil {
-			return Choice{}, fmt.Errorf("%s: %v; run `harness models role reset`", path, err)
-		}
-		if ov.Model != "" {
-			if !c.migrate(name, &ov) {
-				delete(c.Roles, name)
-				continue
-			}
-			c.Roles[name] = ov
-		}
-		if err := checkOverride(ov); err != nil {
-			return Choice{}, fmt.Errorf("%s: %s: %v; run `harness models role reset %s`", path, name, err, name)
-		}
-	}
 	return c, nil
 }
 
@@ -92,7 +74,7 @@ func Save(path string, c Choice) error {
 	if err != nil {
 		return err
 	}
-	if c.Preset == "" && len(c.Tiers) == 0 && len(c.Roles) == 0 {
+	if c.Preset == "" && len(c.Tiers) == 0 {
 		delete(doc, "models")
 	} else {
 		raw, err := json.Marshal(c)

@@ -41,9 +41,8 @@ func TestModelsShowDefaultsToBalanced(t *testing.T) {
 	got := shown(t, base)
 	for _, want := range []string{
 		"standard client=codex model=gpt-6.1-terra (preset:balanced)",
-		"executor tier=standard client=codex model=gpt-6.1-terra effort=inherit (preset:balanced)",
+		"reader tier=fast client=claude model=haiku effort=inherit (preset:balanced)",
 		"worker tier=standard client=codex model=gpt-6.1-terra effort=inherit (preset:balanced)",
-		"reviewer tier=high client=claude model=opus effort=low (preset:balanced)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("show --json lacks %q:\n%s", want, got)
@@ -60,10 +59,13 @@ func TestModelsWithoutTTYPrintsUsage(t *testing.T) {
 	if r.code == 0 {
 		t.Fatalf("bare models without a TTY exited 0")
 	}
-	for _, want := range []string{"show ", "tier preset <name>", "tier set <tier>", "tier reset", "role set <role>", "role reset", "role resolve <role>"} {
+	for _, want := range []string{"show ", "tier preset <name>", "tier set <tier>", "tier reset", "route <tier>"} {
 		if !strings.Contains(r.stderr, want) {
 			t.Errorf("usage lacks %q:\n%s", want, r.stderr)
 		}
+	}
+	if strings.Contains(r.stderr, "role ") {
+		t.Errorf("usage still lists a role command:\n%s", r.stderr)
 	}
 }
 
@@ -72,16 +74,16 @@ func TestModelsSetKeepsOtherStateKeysAndRejectsWithoutWriting(t *testing.T) {
 	base := modelsBase(t)
 	seed := `{"version": 1, "installed": {"claude": ["policy"]}, "files": []}` + "\n"
 	writeMode(t, stateFile(base), seed, 0o644)
-	if r := runModels(t, base, "role", "set", "reviewer", "--tier", "ultra"); r.code == 0 {
+	if r := runModels(t, base, "tier", "set", "ultra", "--client", "claude"); r.code == 0 {
 		t.Error("set accepted an unknown tier")
 	}
 	if readFile(t, stateFile(base)) != seed {
 		t.Error("a rejected set rewrote state.json")
 	}
 	ok(t, runModels(t, base, "tier", "preset", "codex"), "set preset")
-	ok(t, runModels(t, base, "role", "set", "code-search", "--tier", "high"), "set role")
+	ok(t, runModels(t, base, "tier", "set", "fast", "--client", "claude"), "set a tier")
 	got := shown(t, base)
-	for _, want := range []string{"reviewer tier=high client=codex model=gpt-6.1-sol effort=low (preset:codex)", "heavy client=codex model=unavailable (preset:codex) [codex lists no heavy (astra) model; run `codex debug models`: not listed; roles at heavy fall back to high]", "code-search tier=high client=codex model=gpt-6.1-sol effort=inherit (override)"} {
+	for _, want := range []string{"worker tier=standard client=codex model=gpt-6.1-terra effort=inherit (preset:codex)", "heavy client=codex model=unavailable (preset:codex) [codex lists no heavy (astra) model; run `codex debug models`: not listed; launches at heavy fall back to high]", "reader tier=fast client=claude model=haiku effort=inherit (set)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("show lacks %q:\n%s", want, got)
 		}
@@ -99,19 +101,30 @@ func TestModelsSetKeepsOtherStateKeysAndRejectsWithoutWriting(t *testing.T) {
 	}
 }
 
-func TestModelsResolveReportsTheAssignment(t *testing.T) {
+func TestModelsRoleIsAnUnknownSubcommand(t *testing.T) {
 	t.Parallel()
 	base := modelsBase(t)
-	r := ok(t, runModels(t, base, "role", "resolve", "worker", "--tier", "heavy", "--json"), "resolve")
-	var got map[string]string
-	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil {
-		t.Fatalf("resolve output is not JSON: %v\n%s", err, r.stdout)
+	for _, args := range [][]string{{"role", "show"}, {"role", "resolve", "worker", "--tier", "heavy", "--json"}, {"role", "set", "worker", "--tier", "fast"}} {
+		r := runModels(t, base, args...)
+		if r.code == 0 || !strings.Contains(r.stderr, `unknown subcommand "role"`) || !strings.Contains(r.stderr, "harness models tier") || !strings.Contains(r.stderr, "harness models route") {
+			t.Errorf("%v: exit %d, stderr %q; want an unknown-subcommand error naming tier and route", args, r.code, r.stderr)
+		}
 	}
-	if got["role"] != "worker" || got["tier"] != "heavy" || got["client"] != "claude" || got["model"] != "opus" || got["effort"] != "inherit" || got["source"] != "launch" {
-		t.Errorf("worker at heavy: %v", got)
+	if r := ok(t, runModels(t, base, "--help"), "models --help"); strings.Contains(r.stdout, "role ") || !strings.Contains(r.stdout, "tier set <tier>") || !strings.Contains(r.stdout, "route <tier>") {
+		t.Errorf("help lists a role command or lacks tier and route:\n%s", r.stdout)
 	}
-	if r := runModels(t, base, "role", "resolve", "reviewer", "--tier", "fast"); r.code == 0 {
-		t.Error("resolve gave a non-generic role a launch tier")
+}
+
+func TestModelsDropsALegacyRolesBlock(t *testing.T) {
+	t.Parallel()
+	base := modelsBase(t)
+	writeMode(t, stateFile(base), `{"version": 1, "installed": {}, "files": [], "models": {"preset": "claude", "roles": {"reviewer": {"tier": "fast"}, "executor": {"client": "codex", "model": "gpt-5.6-luna"}, "review-bugs": {"tier": "ultra"}}}}`+"\n", 0o644)
+	if got := shown(t, base); !strings.Contains(got, "worker tier=standard client=claude model=sonnet effort=inherit (preset:claude)") {
+		t.Errorf("show over a legacy roles block:\n%s", got)
+	}
+	ok(t, runModels(t, base, "tier", "set", "high", "--client", "codex"), "save over a legacy roles block")
+	if state := readFile(t, stateFile(base)); strings.Contains(state, `"roles"`) || strings.Contains(state, "executor") || !strings.Contains(state, `"preset":"claude"`) && !strings.Contains(state, `"preset": "claude"`) {
+		t.Errorf("save kept the legacy roles block or dropped the preset:\n%s", state)
 	}
 }
 
@@ -119,28 +132,25 @@ func TestInstallRendersTheResolvedTiers(t *testing.T) {
 	t.Parallel()
 	base := modelsBase(t)
 	r := ok(t, runInstaller(t, base, "agents"), "install with the default preset")
-	if !strings.Contains(r.stdout, "codex     executor, worker on gpt-6.1-terra") || strings.Contains(r.stdout, "assignment:") {
+	if !strings.Contains(r.stdout, "codex     worker on gpt-6.1-terra") || strings.Contains(r.stdout, "assignment:") {
 		t.Errorf("install did not draw the codex agents' models, or kept the raw render report:\n%s", r.stdout)
 	}
-	if !strings.Contains(agentFile(t, base, "codex", "executor"), "\nmodel = \"gpt-6.1-terra\"\n") {
-		t.Error("the Codex executor does not carry the standard tier's model")
-	}
-	if !strings.Contains(agentFile(t, base, "claude", "executor"), "model: inherit\n") {
-		t.Error("the Claude executor, served by Codex, does not keep the client default")
-	}
-	if a := agentFile(t, base, "claude", "reviewer"); !strings.Contains(a, "model: opus\n") || !strings.Contains(a, "effort: low\n") {
-		t.Errorf("claude reviewer lacks opus at low effort:\n%s", a)
-	}
 	if !strings.Contains(agentFile(t, base, "codex", "worker"), "\nmodel = \"gpt-6.1-terra\"\n") {
-		t.Error("the Codex worker does not carry its default tier's model")
+		t.Error("the Codex worker does not carry the standard tier's model")
 	}
-	ok(t, runModels(t, base, "tier", "set", "high", "--client", "opencode", "--model", "openai/gpt-5.6-sol"), "serve high from OpenCode")
-	ok(t, runInstaller(t, base, "agents"), "install with OpenCode serving high")
-	if a := agentFile(t, base, "opencode", "review-bugs"); !strings.Contains(a, "model: openai/gpt-5.6-sol\n") || !strings.Contains(a, "reasoningEffort: low\n") {
-		t.Errorf("the OpenCode lens does not follow the reviewer's tier:\n%s", a)
+	if !strings.Contains(agentFile(t, base, "claude", "worker"), "model: inherit\n") {
+		t.Error("the Claude worker, served by Codex, does not keep the client default")
 	}
-	if strings.Contains(agentFile(t, base, "claude", "reviewer"), "model: opus") {
-		t.Error("the Claude reviewer kept a model after its tier moved to OpenCode")
+	if a := agentFile(t, base, "claude", "reader"); !strings.Contains(a, "model: haiku\n") {
+		t.Errorf("claude reader lacks haiku:\n%s", a)
+	}
+	ok(t, runModels(t, base, "tier", "set", "fast", "--client", "opencode", "--model", "openai/gpt-5.6-sol"), "serve fast from OpenCode")
+	ok(t, runInstaller(t, base, "agents"), "install with OpenCode serving fast")
+	if a := agentFile(t, base, "opencode", "reader"); !strings.Contains(a, "model: openai/gpt-5.6-sol\n") {
+		t.Errorf("the OpenCode reader does not follow its tier:\n%s", a)
+	}
+	if strings.Contains(agentFile(t, base, "claude", "reader"), "model: haiku") {
+		t.Error("the Claude reader kept a model after its tier moved to OpenCode")
 	}
 }
 
@@ -149,14 +159,11 @@ func TestInstallFallsBackWhenATierCannotBeServed(t *testing.T) {
 	base := modelsBase(t)
 	writeShim(t, base, "codex", `case "$*" in "debug models") echo '{"models":[{"slug":"gpt-6.1-sol","visibility":"list"}]}' ;; esac`)
 	r := ok(t, runInstaller(t, base, "agents"), "install without a terra model")
-	if !strings.Contains(r.stderr+r.stdout, "executor runs at the standard tier on codex, which this machine cannot serve") {
+	if !strings.Contains(r.stderr+r.stdout, "worker runs at the standard tier on codex, which this machine cannot serve") {
 		t.Errorf("no fallback warning:\n%s%s", r.stdout, r.stderr)
 	}
-	if strings.Contains(agentFile(t, base, "codex", "executor"), "model = ") {
-		t.Error("the Codex executor carries a model this machine cannot run")
-	}
-	if strings.Contains(r.stderr+r.stdout, "review-bugs runs") {
-		t.Errorf("a lens that follows the reviewer warned on its own:\n%s%s", r.stdout, r.stderr)
+	if strings.Contains(agentFile(t, base, "codex", "worker"), "model = ") {
+		t.Error("the Codex worker carries a model this machine cannot run")
 	}
 }
 
@@ -175,19 +182,19 @@ func TestModelsSetAppliesToTheInstalledAgentsOnly(t *testing.T) {
 	t.Parallel()
 	base := modelsBase(t)
 	ok(t, runInstaller(t, base, "agents", "--client", "claude"), "install Claude's agents alone")
-	r := ok(t, runModels(t, base, "role", "set", "reviewer", "--tier", "fast"), "set without a reinstall")
+	r := ok(t, runModels(t, base, "tier", "set", "fast", "--client", "claude", "--model", "sonnet"), "set without a reinstall")
 	if !strings.Contains(r.stdout, "Applied to the role agents of claude.") || strings.Contains(r.stdout, "assignment:") {
 		t.Errorf("set did not report a quiet apply:\n%s", r.stdout)
 	}
-	if a := agentFile(t, base, "claude", "reviewer"); !strings.Contains(a, "model: haiku\n") || strings.Contains(a, "effort:") {
-		t.Errorf("the Claude reviewer does not carry the new tier:\n%s", a)
+	if a := agentFile(t, base, "claude", "reader"); !strings.Contains(a, "model: sonnet\n") {
+		t.Errorf("the Claude reader does not carry the new tier model:\n%s", a)
 	}
 	if _, err := os.Stat(filepath.Join(base, "home", ".codex", "agents")); err == nil {
 		t.Error("set rendered agents for a client whose agents were never installed")
 	}
 	ok(t, runModels(t, base, "reset"), "reset")
-	if a := agentFile(t, base, "claude", "reviewer"); !strings.Contains(a, "model: opus\n") {
-		t.Errorf("reset did not reach the Claude reviewer:\n%s", a)
+	if a := agentFile(t, base, "claude", "reader"); !strings.Contains(a, "model: haiku\n") {
+		t.Errorf("reset did not reach the Claude reader:\n%s", a)
 	}
 	if r := ok(t, runModels(t, base, "show"), "show"); strings.Contains(r.stdout, "Applied") {
 		t.Errorf("show applied the choice:\n%s", r.stdout)
@@ -197,7 +204,7 @@ func TestModelsSetAppliesToTheInstalledAgentsOnly(t *testing.T) {
 func TestModelsSetBeforeAnyInstallRendersNothing(t *testing.T) {
 	t.Parallel()
 	base := modelsBase(t)
-	r := ok(t, runModels(t, base, "role", "set", "reviewer", "--tier", "fast"), "set before install")
+	r := ok(t, runModels(t, base, "tier", "set", "fast", "--client", "claude", "--model", "sonnet"), "set before install")
 	if !strings.Contains(r.stdout, "`harness install agents` renders them") {
 		t.Errorf("set does not say the agents wait for an install:\n%s", r.stdout)
 	}
@@ -210,26 +217,26 @@ func TestModelsSetKeepsAnAgentEditedByHand(t *testing.T) {
 	t.Parallel()
 	base := modelsBase(t)
 	ok(t, runInstaller(t, base, "agents", "--client", "claude"), "install Claude's agents")
-	path := filepath.Join(base, "home", ".claude", "agents", "reviewer.md")
+	path := filepath.Join(base, "home", ".claude", "agents", "reader.md")
 	edited := readFile(t, path) + "\nMy own note.\n"
 	writeMode(t, path, edited, 0o644)
-	r := ok(t, runModels(t, base, "role", "set", "code-search", "--tier", "high"), "set with an edited agent")
+	r := ok(t, runModels(t, base, "tier", "set", "standard", "--client", "claude", "--model", "opus"), "set with an edited agent")
 	if readFile(t, path) != edited {
 		t.Error("set replaced an agent edited by hand")
 	}
 	if !strings.Contains(r.stderr, path) || !strings.Contains(r.stderr, "changed since the harness wrote it") {
 		t.Errorf("set did not name the kept agent:\n%s", r.stderr)
 	}
-	if !strings.Contains(agentFile(t, base, "claude", "code-search"), "model: opus\n") {
+	if !strings.Contains(agentFile(t, base, "claude", "worker"), "model: opus\n") {
 		t.Error("an edited agent stopped the others from applying")
 	}
-	ok(t, runModels(t, base, "role", "set", "code-search", "--tier", "fast"), "a second set over the same edit")
+	ok(t, runModels(t, base, "tier", "set", "standard", "--client", "claude", "--model", "sonnet"), "a second set over the same edit")
 	if readFile(t, path) != edited {
 		t.Error("a second set replaced the edited agent")
 	}
 }
 
-// shown reads `models show --json` as one line per tier and role.
+// shown reads `models show --json` as one line per tier and profile.
 func shown(t *testing.T, base string) string {
 	t.Helper()
 	r := ok(t, runModels(t, base, "show", "--json"), "models show --json")
@@ -244,7 +251,7 @@ func shown(t *testing.T, base string) string {
 	for _, v := range rep.Tiers {
 		fmt.Fprintf(&b, "%s client=%s model=%s (%s)", v.Tier, v.Client, v.Model, v.Source)
 		if v.Fallback != "" {
-			fmt.Fprintf(&b, " [%s; roles at %s fall back to %s]", strings.TrimSuffix(v.Problem, "; install renders the client default"), v.Tier, v.Fallback)
+			fmt.Fprintf(&b, " [%s; launches at %s fall back to %s]", strings.TrimSuffix(v.Problem, "; install renders the client default"), v.Tier, v.Fallback)
 		} else if v.Problem != "" {
 			b.WriteString(" [" + v.Problem + "]")
 		}

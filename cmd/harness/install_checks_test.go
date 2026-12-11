@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -15,7 +17,7 @@ import (
 	"testing"
 )
 
-var agentOutputs = []string{"claude/code-search.md", "claude/executor.md", "claude/reviewer.md", "claude/review-bugs.md", "claude/review-risk.md", "claude/review-spec.md", "claude/reader.md", "claude/worker.md", "codex/code-search.toml", "codex/executor.toml", "codex/reviewer.toml", "codex/review-bugs.toml", "codex/review-risk.toml", "codex/review-spec.toml", "codex/reader.toml", "codex/worker.toml", "opencode/code-search.md", "opencode/executor.md", "opencode/reviewer.md", "opencode/review-bugs.md", "opencode/review-risk.md", "opencode/review-spec.md", "opencode/reader.md", "opencode/worker.md"}
+var agentOutputs = []string{"claude/reader.md", "claude/worker.md", "codex/reader.toml", "codex/worker.toml", "opencode/reader.md", "opencode/worker.md"}
 
 func readFile(t *testing.T, path string) string {
 	t.Helper()
@@ -164,6 +166,92 @@ func TestAgentInstallAndUninstallTouchOnlyRecordedCopies(t *testing.T) {
 	untouched("the uninstall")
 }
 
+// retiredAgents are the fixed role agents earlier versions installed.
+var retiredAgents = []string{"executor", "code-search", "reviewer", "review-bugs", "review-spec", "review-risk"}
+
+// seedRetiredAgents writes the retired role agents into each client's agent
+// directory and records them in state.json as an earlier install did, then
+// edits one Claude copy by hand, which the harness must keep.
+func seedRetiredAgents(t *testing.T, base string) (removed []string, edited string) {
+	t.Helper()
+	home := filepath.Join(base, "home")
+	roots := map[string][2]string{"claude": {filepath.Join(home, ".claude", "agents"), ".md"}, "codex": {filepath.Join(home, ".codex", "agents"), ".toml"}, "opencode": {filepath.Join(home, ".config", "opencode", "agents"), ".md"}}
+	type entry struct {
+		Path      string   `json:"path"`
+		Component string   `json:"component"`
+		Clients   []string `json:"clients"`
+		Digest    string   `json:"sha256"`
+	}
+	var files []entry
+	for _, client := range []string{"claude", "codex", "opencode"} {
+		for _, name := range retiredAgents {
+			path := filepath.Join(roots[client][0], name+roots[client][1])
+			text := "---\nname: " + name + "\n---\n\nretired role\n"
+			writeMode(t, path, text, 0o644)
+			sum := sha256.Sum256([]byte(text))
+			files = append(files, entry{Path: path, Component: "agents", Clients: []string{client}, Digest: "sha256:" + hex.EncodeToString(sum[:])})
+			removed = append(removed, path)
+		}
+	}
+	edited = removed[2]
+	removed = slices.Delete(removed, 2, 3)
+	writeMode(t, edited, readFile(t, edited)+"\nMy own note.\n", 0o644)
+	state, err := json.Marshal(map[string]any{"version": 1, "installed": map[string][]string{"claude": {"agents"}, "codex": {"agents"}, "opencode": {"agents"}}, "files": files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeMode(t, filepath.Join(home, ".harness", "state.json"), string(state)+"\n", 0o644)
+	return removed, edited
+}
+
+func TestAgentInstallRemovesRetiredRoleAgents(t *testing.T) {
+	t.Parallel()
+	base := sandbox(t)
+	removed, edited := seedRetiredAgents(t, base)
+	before := readFile(t, edited)
+	r := ok(t, runInstaller(t, base, "agents"), "install over retired role agents")
+	for _, path := range removed {
+		if _, err := os.Lstat(path); err == nil {
+			t.Errorf("the install kept the retired %s", path)
+		}
+	}
+	if readFileOr(edited) != before || !strings.Contains(r.stderr, edited) || !strings.Contains(r.stderr, "changed since the harness wrote it") {
+		t.Errorf("the install did not keep and name the edited %s:\n%s", edited, r.stderr)
+	}
+	home := filepath.Join(base, "home")
+	var rendered []string
+	for client, root := range map[string]string{"claude": filepath.Join(home, ".claude", "agents"), "codex": filepath.Join(home, ".codex", "agents"), "opencode": filepath.Join(home, ".config", "opencode", "agents")} {
+		for _, name := range readDir(root) {
+			if filepath.Join(root, name) != edited {
+				rendered = append(rendered, client+"/"+name)
+			}
+		}
+	}
+	slices.Sort(rendered)
+	if want := slices.Sorted(slices.Values(agentOutputs)); !slices.Equal(rendered, want) {
+		t.Errorf("installed agents = %v, want %v", rendered, want)
+	}
+	if state := readFile(t, filepath.Join(home, ".harness", "state.json")); strings.Contains(state, "executor") || strings.Contains(state, "code-search") {
+		t.Errorf("state.json still records a removed retired agent:\n%s", state)
+	}
+}
+
+func TestUninstallRemovesRetiredRoleAgents(t *testing.T) {
+	t.Parallel()
+	base := sandbox(t)
+	removed, edited := seedRetiredAgents(t, base)
+	before := readFile(t, edited)
+	ok(t, runUninstaller(t, base, "agents", "--yes"), "uninstall over retired role agents")
+	for _, path := range removed {
+		if _, err := os.Lstat(path); err == nil {
+			t.Errorf("the uninstall kept the retired %s", path)
+		}
+	}
+	if readFileOr(edited) != before {
+		t.Errorf("the uninstall changed the edited %s", edited)
+	}
+}
+
 func TestAgentInstallArchivesUnrecordedCollisions(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"file", "foreign-link", "root-link"} {
@@ -172,13 +260,13 @@ func TestAgentInstallArchivesUnrecordedCollisions(t *testing.T) {
 			base := sandbox(t)
 			home := filepath.Join(base, "home")
 			root := filepath.Join(home, ".config", "opencode", "agents")
-			private := filepath.Join(base, "private", "reviewer.md")
+			private := filepath.Join(base, "private", "reader.md")
 			writeMode(t, private, "private agent\n", 0o644)
 			switch kind {
 			case "file":
-				writeMode(t, filepath.Join(root, "reviewer.md"), "private agent\n", 0o644)
+				writeMode(t, filepath.Join(root, "reader.md"), "private agent\n", 0o644)
 			case "foreign-link":
-				symlink(t, private, filepath.Join(root, "reviewer.md"))
+				symlink(t, private, filepath.Join(root, "reader.md"))
 			case "root-link":
 				symlink(t, filepath.Dir(private), root)
 			}
@@ -186,7 +274,7 @@ func TestAgentInstallArchivesUnrecordedCollisions(t *testing.T) {
 			if got := readFile(t, private); got != "private agent\n" {
 				t.Errorf("the install wrote through to %s: %q", private, got)
 			}
-			if installed := filepath.Join(root, "reviewer.md"); isSymlink(installed) || readFileOr(installed) == "private agent\n" {
+			if installed := filepath.Join(root, "reader.md"); isSymlink(installed) || readFileOr(installed) == "private agent\n" {
 				t.Errorf("%s is not the harness copy", installed)
 			}
 			archived, _ := filepath.Glob(filepath.Join(home, ".dotfiles-backups", "harness", "*", ".config", "opencode", "agents*"))
@@ -220,7 +308,7 @@ func TestUninstallDeclinePreservesInstallation(t *testing.T) {
 	t.Parallel()
 	base := sandbox(t)
 	ok(t, runInstaller(t, base, "agents"), "install")
-	copy := filepath.Join(base, "home", ".claude", "agents", "reviewer.md")
+	copy := filepath.Join(base, "home", ".claude", "agents", "reader.md")
 	before := readFile(t, copy)
 	r := runUninstallerInput(t, base, "n\n")
 	ok(t, r, "declined uninstall")
@@ -233,12 +321,12 @@ func TestUninstallOpenCodeLeavesClaudeCopies(t *testing.T) {
 	t.Parallel()
 	base := sandbox(t)
 	ok(t, runInstaller(t, base, "agents"), "install")
-	claude := filepath.Join(base, "home", ".claude", "agents", "reviewer.md")
+	claude := filepath.Join(base, "home", ".claude", "agents", "reader.md")
 	ok(t, runUninstaller(t, base, "agents", "--client", "opencode", "--yes"), "OpenCode uninstall")
 	if readFileOr(claude) == "" {
 		t.Error("OpenCode uninstall removed the Claude role copy")
 	}
-	if _, err := os.Stat(filepath.Join(base, "home", ".config", "opencode", "agents", "executor.md")); err == nil {
+	if _, err := os.Stat(filepath.Join(base, "home", ".config", "opencode", "agents", "worker.md")); err == nil {
 		t.Error("OpenCode uninstall kept its role copy")
 	}
 }
@@ -253,8 +341,8 @@ func TestCodexInstallsIntoHomeCodexAndUninstallsAlone(t *testing.T) {
 	if readFile(t, filepath.Join(codexHome, "AGENTS.md")) != readFile(t, filepath.Join(base, "checkout", "FLOOR.md")) {
 		t.Error("~/.codex/AGENTS.md is not the floor")
 	}
-	if !strings.Contains(readFile(t, filepath.Join(codexHome, "agents", "executor.toml")), "\nmodel = \"gpt-6.1-terra\"\n") {
-		t.Error("the Codex executor lacks the balanced standard-tier model")
+	if !strings.Contains(readFile(t, filepath.Join(codexHome, "agents", "worker.toml")), "\nmodel = \"gpt-6.1-terra\"\n") {
+		t.Error("the Codex worker lacks the balanced standard-tier model")
 	}
 	if _, err := os.Stat(elsewhere); err == nil {
 		t.Error("the install wrote into CODEX_HOME")
@@ -273,12 +361,12 @@ func TestCodexInstallsIntoHomeCodexAndUninstallsAlone(t *testing.T) {
 		writeMode(t, filepath.Join(codexHome, name), "engram\n", 0o644)
 	}
 	ok(t, runHarness(t, base, extra, "uninstall", "--client", "codex", "--yes"), "Codex uninstall")
-	for _, gone := range []string{filepath.Join(codexHome, "AGENTS.md"), filepath.Join(codexHome, "agents", "executor.toml"), filepath.Join(codexHome, "engram-instructions.md")} {
+	for _, gone := range []string{filepath.Join(codexHome, "AGENTS.md"), filepath.Join(codexHome, "agents", "worker.toml"), filepath.Join(codexHome, "engram-instructions.md")} {
 		if _, err := os.Stat(gone); err == nil {
 			t.Errorf("Codex uninstall kept %s", gone)
 		}
 	}
-	for _, kept := range []string{filepath.Join(base, "home", ".agents", "skills", "land", "agents", "openai.yaml"), filepath.Join(base, "home", ".claude", "agents", "reviewer.md"), filepath.Join(base, "home", ".config", "opencode", "AGENTS.md")} {
+	for _, kept := range []string{filepath.Join(base, "home", ".agents", "skills", "land", "agents", "openai.yaml"), filepath.Join(base, "home", ".claude", "agents", "reader.md"), filepath.Join(base, "home", ".config", "opencode", "AGENTS.md")} {
 		if readFileOr(kept) == "" {
 			t.Errorf("Codex uninstall removed %s", kept)
 		}
@@ -294,7 +382,7 @@ func TestCodexInstallsIntoHomeCodexAndUninstallsAlone(t *testing.T) {
 func TestNoBackupReplacesCollisionWithoutArchiving(t *testing.T) {
 	t.Parallel()
 	base := sandbox(t)
-	path := filepath.Join(base, "home", ".claude", "agents", "reviewer.md")
+	path := filepath.Join(base, "home", ".claude", "agents", "reader.md")
 	writeMode(t, path, "private agent\n", 0o644)
 	ok(t, runInstaller(t, base, "agents", "--no-backup"), "no-backup install")
 	if got := readFile(t, path); got == "private agent\n" {
@@ -527,7 +615,7 @@ func TestNamedComponentInstallsOnlyItself(t *testing.T) {
 	if readFileOr(filepath.Join(home, ".claude", "skills", "open-pr", "SKILL.md")) == "" {
 		t.Error("the skills install did not copy the skills")
 	}
-	for _, absent := range []string{".claude/CLAUDE.md", ".claude/agents/reviewer.md", ".claude/settings.json", ".harness/aliases.sh", ".zshrc"} {
+	for _, absent := range []string{".claude/CLAUDE.md", ".claude/agents/reader.md", ".claude/settings.json", ".harness/aliases.sh", ".zshrc"} {
 		if _, err := os.Stat(filepath.Join(home, absent)); err == nil {
 			t.Errorf("the skills install wrote %s", absent)
 		}
@@ -562,7 +650,7 @@ func TestClientFlagLimitsTheInstall(t *testing.T) {
 	if readFileOr(filepath.Join(home, ".claude", "CLAUDE.md")) == "" {
 		t.Error("the Claude Code install did not install its floor")
 	}
-	for _, absent := range []string{".codex/AGENTS.md", ".codex/agents/executor.toml", ".config/opencode/AGENTS.md", ".config/opencode/agents/executor.md"} {
+	for _, absent := range []string{".codex/AGENTS.md", ".codex/agents/worker.toml", ".config/opencode/AGENTS.md", ".config/opencode/agents/worker.md"} {
 		if _, err := os.Stat(filepath.Join(home, absent)); err == nil {
 			t.Errorf("the Claude Code install wrote %s", absent)
 		}

@@ -6,17 +6,17 @@ The key rule: **only problems a run proves reach you.** Reviewers can raise anyt
 
 ## Pick how much review you want
 
-Your review level decides when a review starts on its own and how many agents it may use. `medium` is the default. Only you can change it:
+Your review level decides when a review starts on its own and how hard the reviewer works. `medium` is the default. Only you can change it:
 
 ```sh
 harness review level high    # off, medium, or high
 ```
 
-| Level | Starts on its own for | Who reviews | Most agents per review |
+| Level | Starts on its own for | Who reviews | After fixes |
 | --- | --- | --- | --- |
-| `off` | Nothing | Nobody, unless you ask (then it runs as `medium`) | 0 unless you ask |
-| `medium` | Every PR (or `build` pull-request branch) beyond docs or tests, and local work that is critical or names a security, data-loss, compatibility, or concurrency risk | One general reviewer | 2 |
-| `high` | Every PR or local change beyond docs, tests, and mechanical edits | The general reviewer plus one or two specialists | 6 |
+| `off` | Nothing | Nobody, unless you ask (then it runs as `medium`) | |
+| `medium` | Every PR (or `build` pull-request branch) beyond docs or tests, and local work that is critical or names a security, data-loss, compatibility, or concurrency risk | One blind reviewer at the `high` tier's effort, raised to `high` when a changed file is critical | The fix's passing test is the proof |
+| `high` | Every PR or local change beyond docs, tests, and mechanical edits | One blind reviewer at `high` effort | One optional recheck of the fixes |
 
 The kinds of change ("critical", "docs or tests", "mechanical") are the review tiers that `change-map` assigns to each changed file.
 
@@ -25,8 +25,8 @@ Asking for a review always runs one, at your level (or at `medium` when the leve
 ```mermaid
 stateDiagram-v2
   state "No review" as Skipped
-  state "Medium: one general reviewer" as Medium
-  state "High: general reviewer + specialists" as High
+  state "Medium: one blind reviewer" as Medium
+  state "High: one blind reviewer at high effort" as High
 
   [*] --> Skipped: Level off, or change too small
   [*] --> Medium: Level medium, or you ask while off
@@ -43,25 +43,20 @@ Ask for a review of a PR number or URL, another branch, or a commit range such a
 
 ## Who reviews
 
-The **general reviewer** checks correctness, requirements, error handling, compatibility, relevant security, project conventions, and missing tests.
+One **blind reviewer** reads the change: the generic read-only `reader` agent, given one brief that asks every question at every level. It checks correctness, requirements (does the change do exactly what the ticket or spec asked, no more and no less), error handling, compatibility, project conventions, missing tests, and the risks the change touches: trust boundaries, data loss, failing dependencies, or concurrency. A higher level buys more effort and a recheck, never fewer questions. A change too large for one reviewer is split into slices, each read by its own reviewer with the same brief.
 
-At `high`, a **specialist** digs deeper into one area where the change needs it:
-
-- **Requirements:** does the change do exactly what the ticket or spec asked, no more and no less?
-- **Risk:** trust boundaries, data loss, failing dependencies, or concurrency.
-
-Each kind of reviewer is its own role: `review-bugs`, `review-spec`, `review-risk`, and `reviewer` for rechecking a fix. They all run at the tier and effort you chose for `reviewer` with `harness models` (`high` at `low` effort unless you change it). To give one of them its own tier, set it directly:
+The reviewer runs on a different model family from your session, so it does not share the author's blind spots. The agent picks it with `harness models route high --other-family <your client>`, which walks the `high` tier's fallback cascade, and tries the next client in the cascade when one is out of quota. When no other family can run, an interactive review is reported unverified, and an autopilot review runs on the same family and says so in its verdict. To change which clients and effort serve review, set the `high` tier:
 
 ```sh
-harness models role set review-risk --tier heavy --effort high
+harness models tier set high --client codex --effort high --fallback claude,antigravity
 ```
 
 ## What happens during a review
 
-1. **Freeze the change.** The agent commits its work, and reviewers read exactly that commit. Nothing is edited until every reviewer has reported.
-2. **Hunt.** Reviewers get the requirements, copied word for word, and the diff. They read the project's standards and principles themselves. They never see the conversation or the author's reasoning.
-3. **Prove each finding.** The agent tries to reproduce every problem with a small test or script. At `high`, a separate agent can run what the main agent could not. Two instructions that contradict each other are proven by quoting both. Everything else is dropped and counted.
-4. **Fix and check.** Each confirmed problem is fixed together with a test that failed before the fix and passes after it. For contradictory instructions, the fix rewords them so they agree. At `high`, one more reviewer reads the fix to make sure it solves the root cause and breaks nothing else.
+1. **Freeze the change.** The agent commits its work, and the reviewer reads exactly that commit. Nothing is edited until the reviewer has reported.
+2. **Hunt.** The reviewer gets the requirements, copied word for word, and the diff. They read the project's standards and principles themselves. They never see the conversation or the author's reasoning.
+3. **Prove each finding.** The agent tries to reproduce every problem itself with a small test or script. Two instructions that contradict each other are proven by quoting both. Everything else is dropped and counted.
+4. **Fix and check.** Each confirmed problem is fixed together with a test that failed before the fix and passes after it. For contradictory instructions, the fix rewords them so they agree. At `high`, a fresh reviewer may read the fixes to make sure they solve the root cause and break nothing else.
 
 There is only ever one round of fixes. If a fix does not hold, the agent brings it to you instead of looping.
 
@@ -97,15 +92,15 @@ Dropping unproven findings means some real bugs slip through. In exchange, every
 
 ## What you get at the end
 
-- The level used, which reviewers ran and why, and how many agents it took.
+- The level used, and the client, model, and effort each reviewer ran on, including whether it had to run on your session's own model family.
 - The exact commit that was reviewed, and which principles shaped review decisions, with the specific choice each changed.
-- The proven findings, grouped by reviewer and worst first within each group, each marked confirmed or fixed.
-- How many findings each reviewer had dropped, and why.
+- The proven findings, worst first, each marked confirmed or fixed.
+- How many findings were dropped, and why.
 - Anything the review could not cover, such as a reviewer that failed or a part of the change too large to fit.
 
 ## Where results live
 
-The result is one verdict comment on the PR, posted with `harness review verdict`, and nothing is kept on your machine. Like a verifier's verdict, it reads `PASS`, `PASS+NOTES` (it may land, and the notes say what to read), or `FAIL` (a proven problem is unfixed, or part of the change went unreviewed). Below the verdict come the reviewed range, the level, the proven findings with how each was proven, and how many findings each reviewer dropped. A review of work that has no PR yet posts nothing; `open-pr` opens the PR first, then runs the review that posts it.
+The result is one verdict comment on the PR, posted with `harness review verdict`, and nothing is kept on your machine. Like a verifier's verdict, it reads `PASS`, `PASS+NOTES` (it may land, and the notes say what to read), or `FAIL` (a proven problem is unfixed, or part of the change went unreviewed). Below the verdict come the reviewed range, the level, the proven findings with how each was proven, and how many findings were dropped. A review of work that has no PR yet posts nothing; `open-pr` opens the PR first, then runs the review that posts it.
 
 `/land` and the readiness report read the newest verdict from someone with write access to the repository, and ignore any other. They compare the commit it read with the PR's head file by file, so a rebase that changes no file's patch keeps it. When a skill calls for a review and the PR already has a current `PASS` or `PASS+NOTES` verdict at that level or deeper, the agent reports it and does not run a second one. A review you ask for by name always runs.
 

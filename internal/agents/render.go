@@ -126,30 +126,6 @@ func resolve(assigned map[string]Assigned) (map[string]map[string][2]string, err
 	return resolved, nil
 }
 
-func extendedBody(path, level string) (string, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	match := frontmatter.FindStringSubmatch(string(raw))
-	if match == nil {
-		return "", fmt.Errorf("missing frontmatter")
-	}
-	front := map[string]string{}
-	for _, line := range strings.Split(match[1], "\n") {
-		if key, value, ok := strings.Cut(line, ": "); ok {
-			front[key] = value
-		}
-	}
-	if front["access"] != level {
-		return "", fmt.Errorf("access must be %s, the access of the definition extending it", level)
-	}
-	if front["extends"] != "" {
-		return "", fmt.Errorf("it extends another definition itself")
-	}
-	return strings.TrimSpace(match[2]), nil
-}
-
 var frontmatter = regexp.MustCompile(`(?s)^---\n(.*?)\n---\n(.*)$`)
 
 func load(path string, role Role, rules string) (string, string, string, error) {
@@ -179,22 +155,8 @@ func load(path string, role Role, rules string) (string, string, string, error) 
 	if level != role.Access {
 		return "", "", "", fail(fmt.Sprintf("%s: access must be %s", path, role.Access))
 	}
-
-	base := front["extends"]
-	if base != "" {
-		baseBody, err := extendedBody(filepath.Join(filepath.Dir(path), base), level)
-		if err != nil {
-			return "", "", "", fail(fmt.Sprintf("%s: extends %s: %v", path, base, err))
-		}
-		body = baseBody + "\n\n" + body
-	}
-	if level == "read-search" {
-		if !slices.Contains(splitLines(body), access) {
-			if base != "" {
-				return "", "", "", fail(fmt.Sprintf("%s: missing the canonical Access line, which its base %s carries", path, base))
-			}
-			return "", "", "", fail(path + ": missing the canonical Access line")
-		}
+	if level == "read-search" && !slices.Contains(splitLines(body), access) {
+		return "", "", "", fail(path + ": missing the canonical Access line")
 	}
 	if body == "" || strings.Contains(body, "'''") {
 		return "", "", "", fail(path + ": body must be non-empty and free of '''")

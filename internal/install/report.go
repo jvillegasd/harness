@@ -186,7 +186,7 @@ func (in *installer) drawAssignments() {
 	for _, client := range in.clients {
 		var order []string
 		groups := map[string][]string{}
-		for _, role := range models.AllRoles {
+		for _, role := range models.Roles {
 			a, ok := assigned[role]
 			if !ok || a.Client != client || a.Model == "" {
 				continue

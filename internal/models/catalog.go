@@ -38,10 +38,10 @@ var (
 var ErrNotListed = errors.New("not listed")
 
 type Catalog struct {
-	opencode, codex, antigravity           []string
-	codexEfforts, antigravityEfforts       map[string][]string
-	opencodeErr, codexErr, antigravityErr  error
-	opencodeDone, codexDone, agyDone       bool
+	opencode, codex, antigravity          []string
+	codexEfforts, antigravityEfforts      map[string][]string
+	opencodeErr, codexErr, antigravityErr error
+	opencodeDone, codexDone, agyDone      bool
 }
 
 func (c *Catalog) OpenCode() ([]string, error) {
