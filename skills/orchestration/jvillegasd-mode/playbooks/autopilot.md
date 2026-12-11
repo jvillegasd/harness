@@ -1,6 +1,6 @@
 # Autopilot
 
-**You own the finish line.** The human has stepped away, so the run drives to its definition of done without checkpoints and without a time limit, and stops at verified, open pull requests, stacked for the human to land; it merges only when the request says full (jvillegasd-mode's Stack or full).
+**You own the finish line.** The human has stepped away, so the run drives to its definition of done without checkpoints, and without a time limit beyond any budget the human stated, and stops at verified, open pull requests, stacked for the human to land; it merges only when the request says full (jvillegasd-mode's Stack or full).
 
 ## Frame
 
@@ -16,6 +16,29 @@ The floor already delivers the run's work: commits, pushes of the run's own bran
 ## Running
 
 jvillegasd-mode's Deciding and getting stuck rules run the work, with one change: nothing waits for the human, so a product or preference call takes the default too, and so does a gate the mode would hold for the human's approval.
+
+## Report friction, don't chase it
+
+A broken skill, a missing tool, or an environment defect is friction, not a detour. This replaces the mode's broken-skill trigger and its discovery default for the run: do not branch and open a side pull request for it mid-task, and do not silently work around it.
+
+1. Append one structured entry to `<git-common-dir>/harness/friction.jsonl` (resolve `<git-common-dir>` with `git rev-parse --path-format=absolute --git-common-dir`, creating the directory and file when absent), one JSON object per line:
+
+   ```json
+   {"at":"<ISO-8601 UTC>","unit":"<task or slice>","phase":"<playbook step>","kind":"broken-skill|missing-tool|environment","what":"<what broke, one line>","evidence":"<command and exit status, or skill path>","impact":"continued|parked","disposition":"<workaround, or why parked>"}
+   ```
+2. Secret-free means no secrets, tokens, credentials, environment values, file contents, or pasted command output. Name the command and its exit status instead, and never copy a config dump.
+3. Continue the unit with a safe workaround when one exists, and write the workaround into `disposition`. Append one entry per distinct problem, not one per retry.
+4. When no workaround exists, park the unit with `checkpoint`'s Pause (a `wip:` commit and the next action) and the friction entry, then move to the next unit.
+5. Keep the log in `<git-common-dir>/harness/friction.jsonl` so it survives worktree retirement and never lands in a product pull request or a mid-task side pull request. Report every entry in the reply, and fix the underlying skill or tool as a follow-up after the run.
+
+## Pace against the clock
+
+When the human stated a time budget, or the run spans several long phases, keep elapsed time in view so parallel work and completion are paced instead of discovered at the timeout.
+
+1. Record `started_at` and the budget (when present) in the task document's `## State and next action`, and compute elapsed time with `date -u +%s` at phase boundaries.
+2. At each boundary (before a unit, before fanning out, after a long command, before parking), surface one status line: `elapsed 1h20m / budget 4h (33%) | phase build slice 04 | 2 done, 1 in flight, 2 queued`.
+3. Pace by budget: with ample time keep normal parallel width; past half the budget start no fan-out wider than the remaining units need; in the last quarter finish what is in flight, start no unit that cannot finish, and park the rest with `checkpoint`; at the budget, park the remaining units with their evidence and report.
+4. The budget is a pacing signal, not an authority: it never loosens the definition of done, skips a check, or replaces a review. The harness's hard timeout stays the backstop, and the task document stays current so a timeout resumes from the last checkpoint.
 
 ## Stopping
 
