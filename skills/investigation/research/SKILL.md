@@ -7,7 +7,7 @@ metadata:
   opencode/autoinvoke: "false"
 ---
 
-Investigate a question or claim in depth and return a sourced finding ledger. This is read-only work: it reads, queries, and may launch read-only `code-search` workers, and it writes no files, edits no code, changes no configuration, and makes no commits. The one exception is a disposable bisect worktree in step 3.
+Investigate a question or claim in depth and return a sourced finding ledger. This is read-only work: it reads, queries, and may launch `reader` subagents, and it writes no files, edits no code, changes no configuration, and makes no commits. The one exception is a disposable bisect worktree in step 3.
 
 Target: $ARGUMENTS
 
@@ -29,13 +29,13 @@ With no target above, use the latest unambiguous active question, claim, or unre
 
 4. Compare independent evidence, test counterexamples, and resolve contradictions. Separate fact, inference, and unknown. Runtime claims not checked against available telemetry belong in `Contradictions and unknowns`, not `Conclusion`.
 
-5. Delegate parallel repository search only for genuinely independent tracks or a large search space. Launch each track as the `code-search` role through `delegation`, on the model `harness models role resolve code-search --json` returns (`principle-launch-on-the-assigned-model`); when the role is unavailable, search inline and say so. Give each a distinct question and reconcile their evidence rather than concatenating their reports. A track searching the repository reports in the shape described under Code-search citations below, and every citation is verified there before reuse; external and telemetry queries stay in this context and keep the Findings ledger's `Evidence:` form.
+5. Delegate parallel repository search only for genuinely independent tracks or a large search space; a handful of files is faster read here. Launch each track as a `reader` through `delegation`, routed with `harness models route fast --json` (`principle-launch-on-the-assigned-model`); on a quota error re-route with `--exclude <exhausted clients>`, and when no client can launch, search inline and say so. Give each a distinct question and reconcile their evidence rather than concatenating their reports. A track searching the repository reports in the shape described under Repository citations below, and every citation is verified there before reuse; external and telemetry queries stay in this context and keep the Findings ledger's `Evidence:` form.
 
-## Code-search citations
+## Repository citations
 
-`roles/code-search.md` defines the worker's report format, one `path:line | symbol | mechanism` line per finding.
+A repository track reports one `path:line | symbol | mechanism` line per finding.
 
-The worker ends on a text message holding only its findings. A trailing tool result is not the report: re-run that track once, and if it again ends without one, record it as no data under `Contradictions and unknowns`, since a missing report is not a refutation and not a track that found nothing.
+The reader ends on a text message holding only its findings. A trailing tool result is not the report: re-run that track once, and if it again ends without one, record it as no data under `Contradictions and unknowns`, since a missing report is not a refutation and not a track that found nothing.
 
 Before reusing a citation, read only the cited line and confirm the path resolves inside the repository and that the line carries the named symbol as a whole identifier. That check grounds the location only, not the claimed runtime mechanism: a load-bearing mechanism claim still goes through `references/evidence.md`.
 
