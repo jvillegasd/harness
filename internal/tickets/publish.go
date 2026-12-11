@@ -2,10 +2,8 @@ package tickets
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,30 +11,30 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jvillegasd/harness/internal/changemap"
 	"github.com/jvillegasd/harness/internal/ui"
 )
 
 type Forge func(args ...string) ([]byte, error)
 
 type Config struct {
+	Mode    string `json:"mode"`
 	Tracker string `json:"tracker"`
 }
 
 var ConfigPath = filepath.Join("docs", "agents", "harness.json")
 
+// ReadConfig reads the effective repository config: the committed one first,
+// then the stealth one in the shared git common directory.
 func ReadConfig(root string) (Config, error) {
-	var c Config
-	raw, err := os.ReadFile(filepath.Join(root, ConfigPath))
-	if errors.Is(err, fs.ErrNotExist) {
-		return c, fmt.Errorf("no tracker configuration at %s", ConfigPath)
-	}
+	cfg, source, err := changemap.LoadRepoConfig(root)
 	if err != nil {
-		return c, err
+		return Config{}, err
 	}
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return c, fmt.Errorf("%s: %w", ConfigPath, err)
+	if source == changemap.SourceNone {
+		return Config{}, fmt.Errorf("no tracker configuration at %s", ConfigPath)
 	}
-	return c, nil
+	return Config{Mode: cfg.Mode, Tracker: cfg.Tracker}, nil
 }
 
 func Order(ts []Ticket) []Ticket {

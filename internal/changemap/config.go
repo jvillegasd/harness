@@ -18,11 +18,27 @@ import (
 
 const ConfigPath = "docs/agents/harness.json"
 
+// StealthDir holds the repository config of a stealth-mode clone inside its
+// shared git common directory, so every linked worktree reads the same file.
+const StealthDir = "harness"
+
 type Config struct {
+	Mode    string
+	Tracker string
+
 	CriticalPaths []string
 
 	Locked []Lock
 }
+
+// Source says where a repository config was read from.
+type Source string
+
+const (
+	SourceNone      Source = ""
+	SourceCommitted Source = "committed"
+	SourceStealth   Source = "stealth"
+)
 
 const SkillLockPath = "skills-lock.json"
 
@@ -101,8 +117,52 @@ func LoadConfig(root string) (Config, error) {
 	return parseConfig(raw, ConfigPath)
 }
 
+// StealthPath is where a stealth-mode clone keeps its repository config: in
+// the shared git common directory, so every linked worktree sees it.
+func StealthPath(root string) (string, error) {
+	common, err := run.Git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", ErrNotRepo
+	}
+	return filepath.Join(common, StealthDir, "harness.json"), nil
+}
+
+// LoadRepoConfig reads the committed config first and falls back to the
+// stealth config only when no committed one exists.
+func LoadRepoConfig(root string) (Config, Source, error) {
+	committed := filepath.Join(root, filepath.FromSlash(ConfigPath))
+	if _, err := os.Stat(committed); err == nil {
+		cfg, err := LoadConfig(root)
+		return cfg, SourceCommitted, err
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return Config{}, SourceNone, err
+	}
+	path, err := StealthPath(root)
+	if errors.Is(err, ErrNotRepo) {
+		return Config{}, SourceNone, nil
+	}
+	if err != nil {
+		return Config{}, SourceNone, err
+	}
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Config{}, SourceNone, nil
+	}
+	if err != nil {
+		return Config{}, SourceNone, err
+	}
+	cfg, err := parseConfig(raw, path)
+	if err != nil {
+		return Config{}, SourceNone, err
+	}
+	if cfg.Mode == "" {
+		cfg.Mode = string(SourceStealth)
+	}
+	return cfg, SourceStealth, nil
+}
+
 func EffectiveConfig(root, mergeBase string) (Config, error) {
-	current, err := LoadConfig(root)
+	current, _, err := LoadRepoConfig(root)
 	if err != nil {
 		return Config{}, err
 	}
@@ -110,7 +170,7 @@ func EffectiveConfig(root, mergeBase string) (Config, error) {
 	if def, err := run.Git(root, "merge-base", "HEAD", DefaultBase(root)); err == nil {
 		revs = append(revs, strings.TrimSpace(def))
 	}
-	cfg := Config{}
+	cfg := Config{Mode: current.Mode, Tracker: current.Tracker}
 	seen := map[string]bool{}
 	add := func(globs []string) {
 		for _, g := range globs {
@@ -155,9 +215,22 @@ func parseConfig(raw []byte, source string) (Config, error) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return Config{}, fmt.Errorf("%s: %v", source, err)
 	}
+	var cfg Config
+	for _, item := range []struct {
+		key    string
+		target *string
+	}{{"mode", &cfg.Mode}, {"tracker", &cfg.Tracker}} {
+		field, ok := doc[item.key]
+		if !ok {
+			continue
+		}
+		if err := json.Unmarshal(field, item.target); err != nil {
+			return Config{}, fmt.Errorf("%s: %s must be a string, got %s", source, item.key, field)
+		}
+	}
 	field, ok := doc["criticalPaths"]
 	if !ok {
-		return Config{}, nil
+		return cfg, nil
 	}
 	if bytes.Equal(bytes.TrimSpace(field), []byte("null")) {
 		return Config{}, fmt.Errorf("%s: criticalPaths must be an array of glob strings, got null", source)
@@ -166,7 +239,6 @@ func parseConfig(raw []byte, source string) (Config, error) {
 	if err := json.Unmarshal(field, &entries); err != nil {
 		return Config{}, fmt.Errorf("%s: criticalPaths must be an array of glob strings: %v", source, err)
 	}
-	var cfg Config
 	for i, entry := range entries {
 		var glob string
 		if err := json.Unmarshal(entry, &glob); err != nil {

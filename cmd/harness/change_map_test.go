@@ -27,7 +27,7 @@ func changeMapRepo(t *testing.T) string {
 	git(t, dir, "commit", "-q", "-m", "base")
 	git(t, dir, "branch", "-m", "main")
 	git(t, dir, "switch", "-q", "-c", "feat")
-	write("docs/agents/harness.json", `{"version": 1, "criticalPaths": ["secret/**"]}`)
+	write("docs/agents/harness.json", `{"version": 1, "mode": "tracker", "criticalPaths": ["secret/**"]}`)
 	write("secret/key.go", "package secret\n")
 	write("go.sum", "b\n")
 	write("README.md", "hi\n")
@@ -86,10 +86,14 @@ func TestChangeMapJSON(t *testing.T) {
 	var out struct {
 		Base      string `json:"base"`
 		MergeBase string `json:"mergeBase"`
+		Mode      string `json:"mode"`
+		MaxTier   string `json:"maxTier"`
 		Files     []struct {
-			Path   string `json:"path"`
-			Tier   string `json:"tier"`
-			Reason string `json:"reason"`
+			Path    string `json:"path"`
+			Tier    string `json:"tier"`
+			Reason  string `json:"reason"`
+			Added   int    `json:"added"`
+			Deleted int    `json:"deleted"`
 		} `json:"files"`
 		Totals map[string]int `json:"totals"`
 	}
@@ -99,12 +103,31 @@ func TestChangeMapJSON(t *testing.T) {
 	if out.Base != "main" || out.MergeBase != git(t, dir, "merge-base", "HEAD", "main") {
 		t.Errorf("base %q mergeBase %q", out.Base, out.MergeBase)
 	}
+	if out.Mode != "tracker" || out.MaxTier != "critical" {
+		t.Errorf("mode %q maxTier %q, want tracker and critical", out.Mode, out.MaxTier)
+	}
 	tiers := map[string]string{}
+	lines := map[string][2]int{}
 	for _, f := range out.Files {
 		if f.Reason == "" {
 			t.Errorf("%s has no reason", f.Path)
 		}
 		tiers[f.Path] = f.Tier
+		lines[f.Path] = [2]int{f.Added, f.Deleted}
+	}
+	wantLines := map[string][2]int{
+		"main.go":                  {1, 0},
+		"new_test.go":              {1, 0},
+		"old.sql":                  {0, 1},
+		"go.sum":                   {1, 1},
+		"README.md":                {1, 0},
+		"secret/key.go":            {1, 0},
+		"docs/agents/harness.json": {1, 0},
+	}
+	for path, want := range wantLines {
+		if lines[path] != want {
+			t.Errorf("%s lines = %v, want %v", path, lines[path], want)
+		}
 	}
 	wantTiers := map[string]string{
 		"old.sql": "critical", "secret/key.go": "critical", "go.sum": "mechanical",
@@ -133,6 +156,21 @@ func TestChangeMapDefaultBaseFallsBackToMain(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, `"base": "main"`) && !strings.Contains(r.stdout, `"base":"main"`) {
 		t.Errorf("default base is not main: %s", r.stdout)
+	}
+}
+
+func TestChangeMapDefaultBaseFallsBackToMaster(t *testing.T) {
+	t.Parallel()
+	dir := repo(t)
+	writeRepoFile(t, dir, "main.go", "package main\n")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "base")
+	git(t, dir, "branch", "-m", "master")
+	git(t, dir, "switch", "-q", "-c", "feat")
+	writeRepoFile(t, dir, "main.go", "package main\n// edit\n")
+	r := ok(t, harness(t, dir, "change-map", "--json"), "change-map with master")
+	if !strings.Contains(r.stdout, `"base": "master"`) {
+		t.Errorf("default base is not master:\n%s", r.stdout)
 	}
 }
 

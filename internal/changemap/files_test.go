@@ -192,6 +192,83 @@ func TestDefaultBase(t *testing.T) {
 	}
 }
 
+func TestLoadRepoConfigOutsideRepositoryIsEmpty(t *testing.T) {
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
+	cfg, source, err := LoadRepoConfig(t.TempDir())
+	if err != nil || source != SourceNone || len(cfg.CriticalPaths) != 0 {
+		t.Fatalf("outside a repository = %+v from %q, %v; want an empty config", cfg, source, err)
+	}
+}
+
+func TestDefaultBaseFallsBackToMaster(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "master")
+	gitIn(t, dir, "commit", "-q", "--allow-empty", "-m", "base")
+	if got := DefaultBase(dir); got != "master" {
+		t.Fatalf("DefaultBase = %q, want master", got)
+	}
+}
+
+func TestLoadRepoConfigPrefersCommittedThenStealth(t *testing.T) {
+	dir := newRepo(t)
+	stealth, err := StealthPath(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Dir(stealth), filepath.Base(stealth), `{"mode": "stealth", "criticalPaths": ["stealth/**"]}`)
+
+	cfg, source, err := LoadRepoConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source != SourceStealth || cfg.Mode != "stealth" || !reflect.DeepEqual(cfg.CriticalPaths, []string{"stealth/**"}) {
+		t.Fatalf("without a committed config = %+v from %q, want the stealth config", cfg, source)
+	}
+
+	write(t, dir, ConfigPath, `{"mode": "tracker", "tracker": "github", "criticalPaths": ["committed/**"]}`)
+	cfg, source, err = LoadRepoConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source != SourceCommitted || cfg.Mode != "tracker" || cfg.Tracker != "github" || !reflect.DeepEqual(cfg.CriticalPaths, []string{"committed/**"}) {
+		t.Fatalf("with a committed config = %+v from %q, want the committed one", cfg, source)
+	}
+}
+
+func TestStealthConfigNeverWeakensCommittedBase(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, ConfigPath, `{"criticalPaths": ["POLICY.md"]}`)
+	write(t, dir, "POLICY.md", "rules\n")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "protect policy")
+
+	if err := os.Remove(filepath.Join(dir, ConfigPath)); err != nil {
+		t.Fatal(err)
+	}
+	stealth, err := StealthPath(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Dir(stealth), filepath.Base(stealth), `{"mode": "stealth", "criticalPaths": ["stealth/**"]}`)
+
+	changes, err := Changed(dir, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := EffectiveConfig(dir, changes.MergeBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Mode != "stealth" {
+		t.Errorf("Mode = %q, want stealth", cfg.Mode)
+	}
+	for _, file := range []string{"POLICY.md", "stealth/key.go"} {
+		if got := Classify(file, cfg); got.Tier != Critical {
+			t.Errorf("Classify(%q) = %v, want critical", file, got)
+		}
+	}
+}
+
 func TestBaseConfigKeepsADroppedCriticalPath(t *testing.T) {
 	dir := newRepo(t)
 	write(t, dir, ConfigPath, `{"criticalPaths": ["POLICY.md"]}`)

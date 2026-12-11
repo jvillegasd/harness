@@ -20,13 +20,16 @@ Classify changed files into review tiers: mechanical, tests-docs, structural,
 behavioral, or critical. Deterministic signals set the minimum tier; judgment
 can raise it.
 
-  --base  Ref to compare against (default: origin/HEAD, or main if unavailable).
+  --base  Ref to compare against (default: origin/HEAD, then main, then master).
           Classifies staged, unstaged, deleted, and untracked files since the
           merge base with HEAD.
-  --json  Print one JSON object instead of tab-separated lines.
+  --json  Print one JSON object instead of tab-separated lines, with the
+          repository mode, the highest tier, and each file's added and deleted
+          line counts.
 
 Set repo-relative globs in "criticalPaths" in docs/agents/harness.json for
-files that always need human review.
+files that always need human review. A stealth-mode clone keeps that config in
+<git-common-dir>/harness/harness.json instead.
 `
 
 type File struct {
@@ -34,12 +37,16 @@ type File struct {
 	Tier   Tier   `json:"tier"`
 	Reason string `json:"reason"`
 
-	Files int `json:"files,omitempty"`
+	Files   int `json:"files,omitempty"`
+	Added   int `json:"added"`
+	Deleted int `json:"deleted"`
 }
 
 type Report struct {
 	Base      string       `json:"base"`
 	MergeBase string       `json:"mergeBase"`
+	Mode      string       `json:"mode"`
+	MaxTier   Tier         `json:"maxTier"`
 	Files     []File       `json:"files"`
 	Totals    map[Tier]int `json:"totals"`
 }
@@ -75,11 +82,6 @@ func Command(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "harness change-map: %v; run it inside the repository to classify\n", err)
 		return 2
 	}
-	cfg, err := LoadConfig(root)
-	if err != nil {
-		fmt.Fprintf(stderr, "harness change-map: %v\n", err)
-		return 2
-	}
 	if base == "" {
 		base = DefaultBase(root)
 	}
@@ -93,7 +95,7 @@ func Command(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	cfg, err = EffectiveConfig(root, changes.MergeBase)
+	cfg, err := EffectiveConfig(root, changes.MergeBase)
 	if err != nil {
 		fmt.Fprintf(stderr, "harness change-map: %v\n", err)
 		return 2
@@ -121,24 +123,27 @@ func Command(args []string, stdout, stderr io.Writer) int {
 }
 
 func Build(changes Changes, cfg Config) Report {
-	report := Report{Base: changes.Base, MergeBase: changes.MergeBase, Files: []File{}, Totals: map[Tier]int{}}
+	report := Report{Base: changes.Base, MergeBase: changes.MergeBase, Mode: cfg.Mode, Files: []File{}, Totals: map[Tier]int{}}
 	for _, tier := range Tiers {
 		report.Totals[tier] = 0
 	}
 	groups := map[string]int{}
 	for _, path := range changes.Files {
 		result := Classify(path, cfg)
+		lines := changes.Lines[path]
 		if result.Group != "" {
 			if i, ok := groups[result.Group]; ok {
 				report.Files[i].Files++
+				report.Files[i].Added += lines.Added
+				report.Files[i].Deleted += lines.Deleted
 				continue
 			}
 			groups[result.Group] = len(report.Files)
-			report.Files = append(report.Files, File{result.Group, result.Tier, result.Reason, 1})
+			report.Files = append(report.Files, File{Path: result.Group, Tier: result.Tier, Reason: result.Reason, Files: 1, Added: lines.Added, Deleted: lines.Deleted})
 			report.Totals[result.Tier]++
 			continue
 		}
-		report.Files = append(report.Files, File{Path: path, Tier: result.Tier, Reason: result.Reason})
+		report.Files = append(report.Files, File{Path: path, Tier: result.Tier, Reason: result.Reason, Added: lines.Added, Deleted: lines.Deleted})
 		report.Totals[result.Tier]++
 	}
 	sort.SliceStable(report.Files, func(i, j int) bool {
@@ -148,6 +153,12 @@ func Build(changes Changes, cfg Config) Report {
 		}
 		return a.Path < b.Path
 	})
+	for i := len(Tiers) - 1; i >= 0; i-- {
+		if report.Totals[Tiers[i]] > 0 {
+			report.MaxTier = Tiers[i]
+			break
+		}
+	}
 	return report
 }
 
