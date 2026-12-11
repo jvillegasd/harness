@@ -78,6 +78,12 @@ func TestSetupStealthSharesConfigAndLeavesTheTreeClean(t *testing.T) {
 		t.Errorf("the tree is not clean after stealth setup:\n%s", status)
 	}
 
+	git(t, dir, "remote", "add", "origin", "https://github.com/o/r.git")
+	ok(t, harness(t, dir, "setup"), "re-run setup without --mode stays stealth")
+	if _, err := os.Stat(filepath.Join(dir, "docs", "agents", "harness.json")); err == nil {
+		t.Error("re-running setup without --mode left stealth and wrote a working-tree config")
+	}
+
 	writeRepoFile(t, dir, "internal/auth/token.go", "package auth\n// edit\n")
 	r = ok(t, harness(t, dir, "change-map", "--base", branch, "--json"), "change-map in the main checkout")
 	if !strings.Contains(r.stdout, `"mode": "stealth"`) || !strings.Contains(r.stdout, `"path": "internal/auth/token.go"`) || !strings.Contains(r.stdout, `"tier": "critical"`) {

@@ -92,18 +92,20 @@ func Command(args []string, stdout, stderr io.Writer) int {
 	remote, _ := run.Git(root, "remote", "-v")
 	github := strings.Contains(remote, "github.com")
 	if *mode == "" {
+		if existing, source, err := changemap.LoadRepoConfig(root); err == nil && *tracker == "" {
+			if existing.Mode != "" {
+				*mode = existing.Mode
+			} else if source == changemap.SourceStealth {
+				*mode = "stealth"
+			}
+		}
+	}
+	if *mode == "" {
 		if *tracker != "" || github {
 			*mode = "tracker"
 		} else {
 			*mode = "local"
 		}
-	}
-	if *mode == "tracker" && *tracker == "" {
-		if !github {
-			fmt.Fprintln(stderr, "harness setup: no GitHub remote to detect a tracker from; pass --tracker <name>")
-			return 2
-		}
-		*tracker = "github"
 	}
 	if *mode != "tracker" {
 		*tracker = ""
@@ -122,6 +124,20 @@ func Command(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "harness setup: %v\n", err)
 		return 2
+	}
+	if *mode == "tracker" && *tracker == "" {
+		var existingTracker string
+		if raw, ok := doc["tracker"]; ok {
+			_ = json.Unmarshal(raw, &existingTracker)
+		}
+		if existingTracker != "" {
+			*tracker = existingTracker
+		} else if github {
+			*tracker = "github"
+		} else {
+			fmt.Fprintln(stderr, "harness setup: no GitHub remote to detect a tracker from; pass --tracker <name>")
+			return 2
+		}
 	}
 	paths, err := mergeCriticalPaths(doc, root)
 	if err != nil {
