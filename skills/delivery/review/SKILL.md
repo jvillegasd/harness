@@ -5,38 +5,31 @@ disable-model-invocation: true
 license: MIT
 metadata:
   author: jvillegasd
-  version: "3.0"
+  version: "4.0"
   opencode/autoinvoke: "false"
 ---
 
-Get independent eyes on a change at the depth the human's review level allows. Blind hunters find defects. A finding survives only when a run proves it; everything else is dropped and counted.
+Get independent eyes on a change at the depth the human's review level allows. One blind `reader` on another model family hunts defects. A finding survives only when a run proves it; everything else is dropped and counted.
 
 ## Why
 
-A reviewer that has not heard the implementer's reasoning judges the code, not the story. Hunters favor recall and raise whatever they can trace; the review keeps only what a run proves, so the human reads defects instead of triaging guesses. A finding is dropped because no run proved it, never on the author's word. Each hunter's dropped count is reported. A review that cannot run independently is reported as unverified, never replaced by self-review.
+A reader that has not heard the implementer's reasoning judges the code, not the story. It favors recall and raises whatever it can trace; the review keeps only what a run proves, so the human reads defects instead of triaging guesses. A finding is dropped because no run proved it, never on the author's word. The dropped count is reported. A review that cannot run independently is reported as unverified, never replaced by self-review.
 
 ## Level and coverage
 
 Read `harness review level --json`; if it is unavailable, use `medium` and report the fallback. Only the human changes the setting. An explicit review uses the configured level, or Medium when the level is `off`.
 
-| Level | Automatic trigger | Hunters | Conditional calls |
+| Level | Automatic trigger | Reader effort | After fixes |
 | --- | --- | --- | --- |
 | `off` | Never | Explicit requests use Medium | |
-| `medium` | PR or `build` pull-request branch above `tests-docs`; local handoff that is `critical` or names security, data-loss, compatibility, or concurrency risk | One general reviewer | Fix executor |
-| `high` | PR or local handoff at `structural` or above | General reviewer plus one or two specialists | Proof executor, fix executor, recheck |
+| `medium` | PR or `build` pull-request branch above `tests-docs`; local handoff that is `critical` or names security, data-loss, compatibility, or concurrency risk | The `high` tier's configured effort, `high` when a reviewed file is `critical` | The green check is the proof |
+| `high` | PR or local handoff at `structural` or above | `high` | One optional follow-up round on the repair delta |
 
-The general reviewer is the `review-bugs` lens: correctness, requirements, failure paths, compatibility, relevant security risks, project conventions, and test gaps. Higher levels add independent investigation; they never remove questions from Medium.
+Every level asks the same questions: the one brief in [references/brief.md](references/brief.md) covers bugs, requirements, and risk. Higher levels buy more effort and a follow-up round; they never remove questions from Medium.
 
-At High, select one or both specialist lenses and state the concrete question each will investigate:
+A reviewed file is `critical` when `change-map` tiers it so: read the pull request body's tiers, or run `harness change-map --base <base> --json` on the current task branch. Name the risk categories the diff touches (security, data loss, compatibility, concurrency, external dependencies) so the brief can point the reader at them; choose by consequences, not file count.
 
-- `review-spec`: independently trace requirements to behavior when a requirements source exists.
-- `review-risk`: inspect consequential trust boundaries, data loss, dependency failures, or concurrency. Name the categories that triggered it; for a security category the lens loads `security-audit` in guidance mode itself.
-
-Choose by consequences, not file count. If no specialist has a distinct useful question, keep only the general reviewer and say why.
-
-Each lens is its own role, and each runs on the model `harness models` resolves for it: the `reviewer` assignment unless the human set that lens on its own. The fix recheck runs as `reviewer`. Before each launch of a lens, an `executor`, or the recheck `reviewer`, run `harness models role resolve <role> --json` and launch on the client, model, and effort it returns, as `delegation`'s Launch steps 2 and 3 describe (`principle-launch-on-the-assigned-model`): the installed agent natively only when that client is this session's, otherwise T3 Code's `delegate_task` with `target.providerInstanceId`, `target.model`, and the provider's effort option, its brief opening with the role's installed definition. Never change models or install agents for a review.
-
-Launch what coverage needs and no more. When coverage cannot be reached, report the uncovered scope. When no review is triggered, say so with the level, and post nothing.
+When no review is triggered, say so with the level, and post nothing.
 
 A verdict covering the current patch is required for every pull request this table triggers at `medium` or `high`, and for any the human asked to have reviewed: `open-pr`'s readiness report shows whether one does, `/land merge` refuses to merge without it, and `/land` after the human's merge reports when it was missing. At `off` the gap is reported without holding anything.
 
@@ -48,69 +41,72 @@ A target that is `foreign` or a `fork`: read [references/foreign.md](references/
 
 ## Snapshot
 
-1. For the current task branch, commit owned work where the floor lets you, then record `<base>..<sha>`; a foreign target is already committed, and its `<base>..<sha>` comes from Target. Confirm both resolve with `git rev-parse` and that the diff is non-empty before launching anything. Hunters read the repository at `<sha>`; make no edits until every hunter has reported. Work you may not commit is reviewed from `harness review snapshot --branch <key> --base <base> -- <owned paths>`, which saves it as one binary patch in the review directory and prints the patch's path and its digest, the content identity of the reviewed work. Such a review stops after Verify and posts nothing, because no pull request head holds the work: hand its confirmed findings to the human.
+1. For the current task branch, commit owned work where the floor lets you, then record `<base>..<sha>`; a foreign target is already committed, and its `<base>..<sha>` comes from Target. Confirm both resolve with `git rev-parse` and that the diff is non-empty before launching anything. The reader reads the repository at `<sha>`; make no edits until it has reported. Work you may not commit is reviewed from `harness review snapshot --branch <key> --base <base> -- <owned paths>`, which saves it as one binary patch in the review directory and prints the patch's path and its digest, the content identity of the reviewed work. Such a review stops after Verify and posts nothing, because no pull request head holds the work: hand its confirmed findings to the human.
 2. When the target has an open pull request, check whether its patch already carries a verdict, unless the human asked for this review by name: `harness pr status <n>`, which prints JSON. When its `review` has `source` `verdict`, `status` `current`, `result` `PASS` or `PASS+NOTES`, and a `depth` at the level or deeper (`high` covers `medium`), report that verdict and its `url` as the result and stop: launch no one and post nothing, because a second hunt over the same content finds what the first one did. A rebase that changes no file's patch keeps a verdict current.
-3. Copy the requirements verbatim from their source: the ticket body and comment thread (latest wins), the epic, the task document's requirements, or the human's exact words. A paraphrase carries your framing into a blind brief. With no source, omit `review-spec` and report requirements coverage unavailable.
+3. Copy the requirements verbatim from their source: the ticket body and comment thread (latest wins), the epic, the task document's requirements, or the human's exact words. A paraphrase carries your framing into a blind brief. With no source, tell the reader so and report requirements coverage unavailable.
 
-When a diff is too large for one hunter, split it into coherent slices (by module or call path); each hunter covers its lens across the slices. An unreviewed slice stays unverified.
+Slice the diff only when it exceeds what one context can inspect cleanly: split it into coherent slices (by module or call path), one reader per slice, each with the same brief. An unreviewed slice stays unverified.
+
+## Route
+
+Resolve the reader on another model family than this session's: `harness models route high --other-family <session-client> --json`, adding `--effort high` when the level is `high` or a reviewed file is `critical`. Otherwise the route returns the `high` tier's configured effort (default `medium`); never raise it on your own. Use the `client`, `model`, and `effort` it returns, and say its `note` when it has one.
+
+Launch as `delegation`'s Launch steps describe: in T3 Code, `delegate_task` with `target.providerInstanceId` for the client, `target.model`, and the provider's effort option, the brief opening with the installed `reader` definition (such as `~/.claude/agents/reader.md`). The installed `reader` runs natively only when its installed model is the routed one. Never change models, edit tier settings, or install agents for a review.
+
+When the launch fails on quota or a rate limit, route again with `--exclude <every exhausted client>` and launch the new result. Track exhausted clients in this run only; never write them to `~/.harness/state.json`.
+
+No other family can run when the route's `note` says no other model family is runnable, every alternative is excluded, or the session cannot launch another client. Then:
+
+- Interactive: report the review `unverified`, naming the missing independence; the verdict is `FAIL`. Never launch a same-family reader silently.
+- `autopilot`: launch one `reader` on this session's family, mark the review `single-family` in the output and the verdict's notes, and continue.
 
 ## Hunt
 
-Launch one fresh lens role per hunter, all in parallel, each on its resolved client, model, and effort: its lens is in its definition, so give it only the requirements, the diff, and the revision identity, plus `review-risk`'s categories. Withhold conversation history, implementation rationale, plans that carry rationale, task documents, the pull request body (its tradeoffs are rationale), worker results, and prior findings.
+Give each reader the brief from [references/brief.md](references/brief.md), filled with the requirements, the revision identity, the diff or its slice, and the named risk categories. Withhold conversation history, implementation rationale, plans that carry rationale, task documents, the pull request body (its tradeoffs are rationale), worker results, and prior findings.
 
-Each report must open with `principles:` as the reviewer role defines and `revision:` matching the snapshot. Retry once with the input repaired, then report that hunter unverified.
+The report must open with the header lines the brief defines, with `revision:` matching the snapshot. Retry once with the input repaired, then report that reader unverified.
+
+A reader launched through `delegate_task` runs without a read-only runtime, so its access limits are instructions only. After it reports, run `git status --porcelain` in the checkout it read and compare it with the state before launch. Any change it made is reported, the review stays unverified for that reader, and the change is left for the human; never fold it into the branch.
 
 ## Verify
 
-1. Collect every `bug`, `risk`, and `q`, and dedupe by path, line range, and class. Report `nit` and `pre-existing` findings without verifying or fixing them here.
-2. Try to reproduce each finding yourself, with repro files in a scratch directory outside the checkout. A run that fails for the reason the finding gives confirms it and becomes its red check. A defect in prose, such as two contradictory instructions, is confirmed by citing both lines. Never run code from a fork's pull request; a fork's findings that need a run are dropped.
-3. **High, when a finding needs a run you could not do inline**, and never for a fork: use the read worktree of a foreign target, or create one with `harness review worktree add --branch <key> <sha>`, adding `--patch <patch>` when the work is uncommitted, and launch one fresh `executor` there with the executor brief from `references/verify.md` and every such finding's text, never the rationale or which hunter raised it. `red` confirms the finding.
-4. Dispose each finding:
-   - **confirmed**: your run or the executor ran red, or contradictory prose was cited.
-   - **dropped**: everything else, with what was tried: the run stayed green, could not run, or the finding needed a run this level does not launch. Report each hunter's dropped count and reasons, not the findings.
-5. Retire the review worktree, whether the executor's or a foreign target's read worktree: `harness review worktree retire --branch <key>`, which saves whatever work it holds as a patch in the review directory before removing it. When it refuses over ignored paths, pass `--allow-ignored` only when every path it lists is regenerable build output. On any other refusal it leaves the worktree and its record; report the worktree.
+Read [references/verify.md](references/verify.md) and follow its reproduction steps. In short: dedupe the findings, reproduce each one yourself in a scratch directory, and dispose it `confirmed` (a run failed for the reason given, or two cited lines contradict each other) or `dropped` (everything else, with what was tried). Never run code from a fork's pull request; a fork's findings that need a run are dropped. When a run needs the reviewed revision checked out apart from this checkout, use the read worktree of a foreign target, or create one with `harness review worktree add --branch <key> <sha>`, adding `--patch <patch>` when the work is uncommitted, then retire it with `harness review worktree retire --branch <key>`. When it refuses over ignored paths, pass `--allow-ignored` only when every path it lists is regenerable build output. On any other refusal it leaves the worktree and its record; report the worktree.
 
 ## Fix
 
 A foreign target skips this section.
 
-Delegate every confirmed finding to one fresh `executor` in one brief, with the fix brief from `references/verify.md`. It edits the checkout and never commits. Read its diff, run each red check yourself, and commit the result. A code finding is fixed when its red check turns green; a prose finding is fixed when the cited lines no longer contradict each other, and needs no recheck. Fix inline when the executor cannot launch, and say which.
+Fix every confirmed finding yourself on the owned branch, as [references/verify.md](references/verify.md) describes: remove it at its root, run its red check until it turns green, rerun the checks the change already had, and commit. A prose finding is fixed when the cited lines no longer contradict each other.
 
-At Medium, the green check or the reconciled lines are the proof. At High, launch one fresh `reviewer` with the recheck brief from `references/verify.md`, giving it the confirmed findings, their checks, the repair delta `git diff <sha> <repaired sha>` over owned paths, the requirements, and the repaired revision; it reads the repaired commit in the checkout. A nit or a fix with no behavior change needs no recheck.
-
-- `holds`: the finding stays `fixed`.
-- `fails`, or a new defect in the repaired code: reproduce it on the repaired revision. A red run marks the finding `confirmed` again (a regression as a new finding) and takes it to the human; otherwise drop it and count it. Never start a second repair loop on your own.
-- `unknown`, or a report that does not echo the repaired revision: retry once; the green check stands, and the recheck is reported as unknown.
-- `follow_ups`: list them in the verdict's notes and repair none.
+At Medium, the green check or the reconciled lines are the proof. At High, when a code fix landed, you may run one follow-up round: route and launch a fresh `reader` as in Route, with the follow-up brief from [references/verify.md](references/verify.md), the confirmed findings and their checks, the repair delta `git diff <sha> <repaired sha>` over owned paths, the requirements, and the repaired revision. Reproduce what it raises on the repaired revision: a red run marks a finding `confirmed` again (a regression as a new finding) and takes it to the human; otherwise drop it and count it. Never start a second repair loop on your own. A nit or a fix with no behavior change needs no follow-up.
 
 ## Verdict
 
 The review's result is one verdict, posted as one comment on the pull request, and nothing about it is kept on this machine. Decide the result from the dispositions:
 
-- `FAIL`: a finding is still `confirmed` (a foreign review's, an unfixed one, or a recheck that failed), or a hunter or slice went unverified.
-- `PASS+NOTES`: nothing is left `confirmed` and everything was covered, but the human should read something: a fixed finding, a recheck reported unknown, `follow_ups`, a `nit` or `pre-existing` finding.
+- `FAIL`: a finding is still `confirmed` (a foreign review's, an unfixed one, or one the follow-up reopened), or a reader or slice went unverified.
+- `PASS+NOTES`: nothing is left `confirmed` and everything was covered, but the human should read something: a fixed finding, a `single-family` review, a follow-up reported unknown, `follow_ups`, a `nit` or `pre-existing` finding.
 - `PASS`: nothing to report beyond coverage.
 
-Write the notes to a file outside the checkout, in Markdown: each confirmed and each fixed finding with its path, lines, severity, summary, the run that proved it, and the fixing commit; then the level, the hunters and specialists with the reason for each, each hunter's raised, confirmed, and dropped counts with the reasons findings were dropped, and what stayed unverified. Never a dropped finding one by one, and never a hunter's reasoning.
+Write the notes to a file outside the checkout, in Markdown: each confirmed and each fixed finding with its path, lines, severity, summary, the run that proved it, and the fixing commit; then the level, the reader's client, model, and effort, whether the review was `single-family`, the raised, confirmed, and dropped counts with the reasons findings were dropped, and what stayed unverified. Never a dropped finding one by one, and never the reader's reasoning.
 
 The verdict names the head that holds the reviewed content: the repaired head when fixes landed, otherwise `<sha>`. Post it with `harness review verdict <pr> --result <result> --base <base> --sha <head> --level <level> --notes <file>`, which refuses a head that is not the pull request's current head. A request to review a pull request covers posting its one verdict, the pull request of someone else or of a fork included (see the floor). When the head is this branch's and the pull request does not yet hold it, push it first, as the floor delivers finished work, then post the verdict. If the human said to keep the work local, report the result and the head, and post nothing. With no pull request, report the verdict and post nothing: `open-pr` opens the pull request before it calls for review. Review may push the head and post the verdict: approving or requesting changes stays with the human, and `address-review` handles pull request threads.
 
 ## Output
 
 - The target, its key, and whether it was foreign (no fixes) or a fork (no runs).
-- Level, coverage, and selected specialists with their reasons.
-- The reviewed revision and content identity, and each hunter's `principles:` report.
-- Each role launched, with the client, model, and effort it ran on and whether it ran natively or through `delegate_task`, so a launch that missed its resolved model shows.
-- Each axis's confirmed findings side by side, sorted by severity within the axis and never reranked across axes, each with its disposition and the run that proved it.
-- Each hunter's raised, confirmed, and dropped counts, with the reasons findings were dropped.
-- What stayed unverified: hunters, slices, any worktree left in place.
+- Level, the named risk categories, and whether a `critical` file raised the effort.
+- The reviewed revision and content identity, and the reader's `principles:` line.
+- Each reader launched, with the client, model, and effort it ran on, whether it ran natively or through `delegate_task`, any client excluded for quota, the route's `note`, and whether the review was `single-family`.
+- Confirmed findings sorted by severity, each with its disposition and the run that proved it.
+- Raised, confirmed, and dropped counts, with the reasons findings were dropped.
+- What stayed unverified: readers, slices, any worktree left in place, any change a reader made to the checkout.
 - The verdict and its comment's URL, or why none was posted.
 
 A change to the reviewed revision invalidates the verdict until the affected evidence is rechecked: `land` compares the verdict's commit with the head file by file.
 
 ## References
 
-- [Reviewer role](roles/reviewer.md), the shared text each lens extends and the recheck's role
-- Lens roles: [bugs](roles/review-bugs.md), [spec](roles/review-spec.md), [risk](roles/review-risk.md)
-- [Verify briefs](references/verify.md)
+- [Reader brief](references/brief.md), the one brief every reader gets
+- [Reproduce, fix, and follow up](references/verify.md)
 - [Foreign targets](references/foreign.md)
