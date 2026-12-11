@@ -27,7 +27,7 @@ Read `harness review level --json`; if it is unavailable, use `medium` and repor
 
 Every level asks the same questions: the one brief in [references/brief.md](references/brief.md) covers bugs, requirements, and risk. Higher levels buy more effort and a follow-up round; they never remove questions from Medium.
 
-A reviewed file is `critical` when `change-map` tiers it so: read the pull request body's tiers, or run `harness change-map --base <base> --json` on the current task branch. Name the risk categories the diff touches (security, data loss, compatibility, concurrency, external dependencies) so the brief can point the reader at them; choose by consequences, not file count.
+A reviewed file is `critical` when `change-map` tiers it so: read the pull request body's tiers, or run `harness change-map --base <base> --json` on the current task branch (for a foreign target without a `Tiers:` line, run it inside the read worktree from `harness review worktree add`, or treat the tier as unknown and raise effort to `high`). Name the risk categories the diff touches (security, data loss, compatibility, concurrency, external dependencies) so the brief can point the reader at them; choose by consequences, not file count.
 
 When no review is triggered, say so with the level, and post nothing.
 
@@ -42,7 +42,7 @@ A target that is `foreign` or a `fork`: read [references/foreign.md](references/
 ## Snapshot
 
 1. For the current task branch, commit owned work where the floor lets you, then record `<base>..<sha>`; a foreign target is already committed, and its `<base>..<sha>` comes from Target. Confirm both resolve with `git rev-parse` and that the diff is non-empty before launching anything. The reader reads the repository at `<sha>`; make no edits until it has reported. Work you may not commit is reviewed from `harness review snapshot --branch <key> --base <base> -- <owned paths>`, which saves it as one binary patch in the review directory and prints the patch's path and its digest, the content identity of the reviewed work. Such a review stops after Verify and posts nothing, because no pull request head holds the work: hand its confirmed findings to the human.
-2. When the target has an open pull request, check whether its patch already carries a verdict, unless the human asked for this review by name: `harness pr status <n>`, which prints JSON. When its `review` has `source` `verdict`, `status` `current`, `result` `PASS` or `PASS+NOTES`, and a `depth` at the level or deeper (`high` covers `medium`), report that verdict and its `url` as the result and stop: launch no one and post nothing, because a second hunt over the same content finds what the first one did. A rebase that changes no file's patch keeps a verdict current.
+2. When the target has an open pull request, check whether its patch already carries a verdict, unless the human asked for this review by name: `harness pr status <n>`, which prints JSON. When its `review` has `source` `verdict`, `status` `current`, `result` `PASS` or `PASS+NOTES`, and a `depth` at the level or deeper (`high` covers `medium`), report that verdict and its `url` as the result and stop: launch no one and post nothing, because a second hunt over the same content finds what the first one did. In an interactive session, do not silently reuse a `single-family` autopilot verdict; run a cross-family review or report the reuse as `single-family`. A rebase that changes no file's patch keeps a verdict current.
 3. Copy the requirements verbatim from their source: the ticket body and comment thread (latest wins), the epic, the task document's requirements, or the human's exact words. A paraphrase carries your framing into a blind brief. With no source, tell the reader so and report requirements coverage unavailable.
 
 Slice the diff only when it exceeds what one context can inspect cleanly: split it into coherent slices (by module or call path), one reader per slice, each with the same brief. An unreviewed slice stays unverified.
@@ -66,7 +66,7 @@ Give each reader the brief from [references/brief.md](references/brief.md), fill
 
 The report must open with the header lines the brief defines, with `revision:` matching the snapshot. Retry once with the input repaired, then report that reader unverified.
 
-A reader launched through `delegate_task` runs without a read-only runtime, so its access limits are instructions only. After it reports, run `git status --porcelain` in the checkout it read and compare it with the state before launch. Any change it made is reported, the review stays unverified for that reader, and the change is left for the human; never fold it into the branch.
+A reader launched through `delegate_task` runs without a read-only runtime, so its access limits are instructions only. Record `git rev-parse HEAD` and `git status --porcelain --ignored` in the checkout before launch, and compare both after it reports (note that edits inside `.git/` itself remain undetected without `isolation: "worktree"`). Any change it made is reported, the review stays unverified for that reader, and the change is left for the human; never fold it into the branch.
 
 ## Verify
 
