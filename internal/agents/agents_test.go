@@ -10,9 +10,9 @@ import (
 )
 
 var outputNames = []string{
-	"claude/code-search.md", "claude/executor.md", "claude/reader.md", "claude/reviewer.md", "claude/review-bugs.md", "claude/review-risk.md", "claude/review-spec.md", "claude/worker.md",
-	"codex/code-search.toml", "codex/executor.toml", "codex/reader.toml", "codex/reviewer.toml", "codex/review-bugs.toml", "codex/review-risk.toml", "codex/review-spec.toml", "codex/worker.toml",
-	"opencode/code-search.md", "opencode/executor.md", "opencode/reader.md", "opencode/reviewer.md", "opencode/review-bugs.md", "opencode/review-risk.md", "opencode/review-spec.md", "opencode/worker.md",
+	"claude/reader.md", "claude/worker.md",
+	"codex/reader.toml", "codex/worker.toml",
+	"opencode/reader.md", "opencode/worker.md",
 }
 
 func temp(t *testing.T) string {
@@ -146,7 +146,7 @@ func TestEachClientGetsItsControls(t *testing.T) {
 	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
 		t.Fatalf("generate exited %d: %s", code, stderr)
 	}
-	for _, role := range []string{"reviewer", "reader"} {
+	for _, role := range []string{"reader"} {
 		claude := readFile(t, filepath.Join(out, "claude", role+".md"))
 		opencode := readFile(t, filepath.Join(out, "opencode", role+".md"))
 		codex := readFile(t, filepath.Join(out, "codex", role+".toml"))
@@ -162,46 +162,46 @@ func TestEachClientGetsItsControls(t *testing.T) {
 	}
 }
 
-func TestExecutorKeepsImplementationAccess(t *testing.T) {
+func TestWorkerKeepsImplementationAccess(t *testing.T) {
 	out := temp(t)
 	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
 		t.Fatalf("generate exited %d: %s", code, stderr)
 	}
-	claude := readFile(t, filepath.Join(out, "claude", "executor.md"))
-	opencode := readFile(t, filepath.Join(out, "opencode", "executor.md"))
-	if !strings.Contains(claude, "\nname: executor\n") || strings.Contains(strings.Join(head(t, filepath.Join(out, "claude", "executor.md")), "\n"), "tools:") {
-		t.Errorf("executor claude frontmatter is wrong:\n%s", claude)
+	claude := readFile(t, filepath.Join(out, "claude", "worker.md"))
+	opencode := readFile(t, filepath.Join(out, "opencode", "worker.md"))
+	if !strings.Contains(claude, "\nname: worker\n") || strings.Contains(strings.Join(head(t, filepath.Join(out, "claude", "worker.md")), "\n"), "tools:") {
+		t.Errorf("worker claude frontmatter is wrong:\n%s", claude)
 	}
 	if !strings.Contains(claude, "\ndisallowedTools: Agent\n") {
-		t.Error("executor claude does not disable delegation")
+		t.Error("worker claude does not disable delegation")
 	}
 	if !strings.Contains(opencode, "\nmode: all\npermission:\n  task: deny\n  bash:\n") {
-		t.Errorf("executor opencode controls are wrong:\n%s", opencode)
+		t.Errorf("worker opencode controls are wrong:\n%s", opencode)
 	}
 	for _, pattern := range []string{"git commit*", "git push*", "git worktree remove*", "wt remove*", "wt merge*", "wt step commit*", "gh *"} {
 		if !strings.Contains(opencode, "\n    \""+pattern+"\": deny\n") {
-			t.Errorf("executor opencode does not deny %s", pattern)
+			t.Errorf("worker opencode does not deny %s", pattern)
 		}
 	}
 	if strings.Contains(opencode, "\"*\": deny") {
-		t.Error("executor opencode denies everything")
+		t.Error("worker opencode denies everything")
 	}
-	if codex := readFile(t, filepath.Join(out, "codex", "executor.toml")); !strings.HasSuffix(codex, "\n'''\n") {
-		t.Errorf("executor codex carries controls:\n%s", codex)
+	if codex := readFile(t, filepath.Join(out, "codex", "worker.toml")); !strings.HasSuffix(codex, "\n'''\n") {
+		t.Errorf("worker codex carries controls:\n%s", codex)
 	}
 	if code, _, stderr := runCommand(t, "--check", repoRoot(), out); code != 0 {
 		t.Fatalf("check exited %d: %s", code, stderr)
 	}
 }
 
-func TestOnlyTheExecutorMayImplement(t *testing.T) {
+func TestOnlyTheWorkerMayImplement(t *testing.T) {
 	cases := []struct {
 		name, target, access string
 		want                 int
 	}{
-		{"reviewer", "reviewer", "implement", 1},
-		{"reviewer", "reviewer", "read-search", 0},
-		{"executor", "executor", "read-search", 1},
+		{"reader", "reader", "implement", 1},
+		{"reader", "reader", "read-search", 0},
+		{"worker", "worker", "read-search", 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name+"-"+c.access, func(t *testing.T) {
@@ -213,7 +213,7 @@ func TestOnlyTheExecutorMayImplement(t *testing.T) {
 				t.Fatal(err)
 			}
 			text := string(raw)
-			if c.target == "reviewer" {
+			if c.target == "reader" {
 				text = strings.Replace(text, "access: read-search", "access: "+c.access, 1)
 			} else {
 				text = strings.Replace(text, "access: implement", "access: "+c.access, 1)
@@ -242,20 +242,17 @@ func TestCheckDetectsWidening(t *testing.T) {
 		{"claude/worker.md", "disallowedTools: Agent\n", ""},
 		{"opencode/worker.md", "  task: deny\n", "  task: allow\n"},
 		{"codex/worker.toml", "developer_instructions = ", "sandbox_mode = \"danger-full-access\"\ndeveloper_instructions = "},
-		{"claude/reviewer.md", "permissionMode: dontAsk\n", "permissionMode: bypassPermissions\n"},
-		{"claude/reviewer.md", "tools: Read, Grep, Glob, Bash, Skill\n", ""},
-		{"opencode/reviewer.md", "  \"*\": deny", "  \"*\": allow"},
-		{"opencode/reviewer.md", "  list: allow\n", "  list: allow\n  bash: allow\n"},
-		{"opencode/reviewer.md", "mode: all\n", "mode: all\ntools:\n  bash: true\n"},
-		{"claude/code-search.md", "tools: Read, Grep, Glob, Bash, Skill\n", "tools: Read, Grep, Glob, Edit\n"},
-		{"opencode/code-search.md", "  grep: allow\n", "  grep: allow\n  task: allow\n"},
-		{"claude/executor.md", "disallowedTools: Agent\n", ""},
-		{"opencode/executor.md", "  task: deny\n", "  task: allow\n"},
-		{"codex/reviewer.toml", "plugins = false\n", "plugins = true\n"},
-		{"codex/reviewer.toml", "[features]\napps = false\n", "[features]\n"},
-		{"codex/code-search.toml", "developer_instructions = '''\n", "sandbox_mode = \"danger-full-access\"\ndeveloper_instructions = '''\n"},
-		{"codex/executor.toml", "\n'''\n", "\n'''\n\n[features]\nmulti_agent = true\n"},
-		{"codex/executor.toml", "\n'''\n", "'''\nsandbox_mode = \"danger-full-access\"\nnote = '''\nx\n'''\n"},
+		{"claude/reader.md", "permissionMode: dontAsk\n", "permissionMode: bypassPermissions\n"},
+		{"claude/reader.md", "tools: Read, Grep, Glob, Bash, Skill\n", ""},
+		{"opencode/reader.md", "  \"*\": deny", "  \"*\": allow"},
+		{"opencode/reader.md", "  list: allow\n", "  list: allow\n  bash: allow\n"},
+		{"opencode/reader.md", "mode: all\n", "mode: all\ntools:\n  bash: true\n"},
+		{"opencode/reader.md", "  grep: allow\n", "  grep: allow\n  task: allow\n"},
+		{"codex/reader.toml", "plugins = false\n", "plugins = true\n"},
+		{"codex/reader.toml", "[features]\napps = false\n", "[features]\n"},
+		{"codex/reader.toml", "developer_instructions = '''\n", "sandbox_mode = \"danger-full-access\"\ndeveloper_instructions = '''\n"},
+		{"codex/worker.toml", "\n'''\n", "\n'''\n\n[features]\nmulti_agent = true\n"},
+		{"codex/worker.toml", "\n'''\n", "'''\nsandbox_mode = \"danger-full-access\"\nnote = '''\nx\n'''\n"},
 	}
 	for _, mutation := range mutations {
 		t.Run(mutation.path+mutation.new, func(t *testing.T) {
@@ -282,7 +279,7 @@ func TestCheckDetectsWidening(t *testing.T) {
 func TestControlCharactersInADefinitionAreRefused(t *testing.T) {
 	dir := temp(t)
 	config := rootCopy(t, dir)
-	path := definition(dir, "reviewer")
+	path := definition(dir, "reader")
 	if err := os.WriteFile(path, []byte(strings.Replace(readFile(t, path), "# ", "# \x1b[1m", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -297,20 +294,20 @@ func TestCheckDetectsMissingAndDrifted(t *testing.T) {
 	if code, _, _ := runCommand(t, repoRoot(), out); code != 0 {
 		t.Fatal("generate failed")
 	}
-	target := filepath.Join(out, "claude", "reviewer.md")
+	target := filepath.Join(out, "claude", "reader.md")
 	raw := readFile(t, target)
 	if err := os.WriteFile(target, []byte(raw+"\nExtra instruction.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, stdout, _ := runCommand(t, "--check", repoRoot(), out)
-	if code != 1 || !strings.Contains(stdout, "changed: claude/reviewer.md") {
+	if code != 1 || !strings.Contains(stdout, "changed: claude/reader.md") {
 		t.Fatalf("check = %d, %q", code, stdout)
 	}
 	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
 	code, stdout, _ = runCommand(t, "--check", repoRoot(), out)
-	if code != 1 || !strings.Contains(stdout, "missing: claude/reviewer.md") {
+	if code != 1 || !strings.Contains(stdout, "missing: claude/reader.md") {
 		t.Fatalf("check = %d, %q", code, stdout)
 	}
 }
@@ -346,7 +343,7 @@ func TestSymlinkedOutputPathsAreRefusedWithoutWrites(t *testing.T) {
 			var link string
 			switch kind {
 			case "file":
-				link = filepath.Join(output, "claude", "reviewer.md")
+				link = filepath.Join(output, "claude", "reader.md")
 			case "client":
 				link = filepath.Join(output, "claude")
 			case "output":
@@ -354,7 +351,7 @@ func TestSymlinkedOutputPathsAreRefusedWithoutWrites(t *testing.T) {
 			case "ancestor":
 				link = filepath.Dir(output)
 			case "dangling":
-				link = filepath.Join(output, "claude", "reviewer.md")
+				link = filepath.Join(output, "claude", "reader.md")
 			}
 			external := filepath.Join(base, "external")
 			if err := os.Rename(link, external); err != nil {
@@ -403,21 +400,21 @@ func TestMissingAndMisnamedRolesPreserveOutputs(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			dir := temp(t)
 			config := rootCopy(t, dir)
-			role := definition(dir, "reviewer")
+			role := definition(dir, "reader")
 			if kind == "missing" {
 				if err := os.Remove(role); err != nil {
 					t.Fatal(err)
 				}
 			} else if kind == "misnamed" {
 				raw := readFile(t, role)
-				if err := os.WriteFile(role, []byte(strings.Replace(raw, "name: reviewer", "name: other", 1)), 0o644); err != nil {
+				if err := os.WriteFile(role, []byte(strings.Replace(raw, "name: reader", "name: other", 1)), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for _, flags := range [][]string{{}, {"--check"}} {
 				args := append(append([]string{}, flags...), config, out)
 				code, _, stderr := runCommand(t, args...)
-				if code != 1 || !strings.Contains(stderr, "reviewer") {
+				if code != 1 || !strings.Contains(stderr, "reader") {
 					t.Fatalf("flags %v: exit %d, stderr %q", flags, code, stderr)
 				}
 				if !deepEqualStrings(treeOf(t, out), before) {
@@ -439,14 +436,14 @@ func TestIncompleteOrWidenedRoleRefused(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			dir := temp(t)
 			config := rootCopy(t, dir)
-			role := definition(dir, "reviewer")
+			role := definition(dir, "reader")
 			raw := readFile(t, role)
 			if err := os.WriteFile(role, []byte(strings.Replace(raw, edit[0], edit[1], 1)), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			output := filepath.Join(dir, "out")
 			code, _, stderr := runCommand(t, config, output)
-			if code != 1 || !strings.Contains(stderr, "reviewer.md") {
+			if code != 1 || !strings.Contains(stderr, "reader.md") {
 				t.Fatalf("exit %d, stderr %q", code, stderr)
 			}
 			if _, err := os.Stat(output); err == nil {
@@ -460,23 +457,23 @@ func TestAssignments(t *testing.T) {
 	t.Run("an unassigned role inherits on every client", func(t *testing.T) {
 		out := temp(t)
 		_, stdout, _ := runCommand(t, repoRoot(), out)
-		if !containsLine(head(t, filepath.Join(out, "claude", "reviewer.md")), "model: inherit") {
-			t.Error("claude reviewer does not inherit the model")
+		if !containsLine(head(t, filepath.Join(out, "claude", "reader.md")), "model: inherit") {
+			t.Error("claude reader does not inherit the model")
 		}
-		for _, line := range head(t, filepath.Join(out, "claude", "reviewer.md")) {
+		for _, line := range head(t, filepath.Join(out, "claude", "reader.md")) {
 			if strings.HasPrefix(line, "effort:") {
-				t.Error("claude reviewer writes an effort it inherits")
+				t.Error("claude reader writes an effort it inherits")
 			}
 		}
-		for _, line := range head(t, filepath.Join(out, "opencode", "reviewer.md")) {
+		for _, line := range head(t, filepath.Join(out, "opencode", "reader.md")) {
 			if strings.HasPrefix(line, "model:") || strings.HasPrefix(line, "reasoningEffort:") {
-				t.Error("opencode reviewer writes a setting it inherits")
+				t.Error("opencode reader writes a setting it inherits")
 			}
 		}
-		if got := codexSettings(t, filepath.Join(out, "codex", "reviewer.toml")); len(got) != 0 {
-			t.Errorf("codex reviewer writes settings it inherits: %v", got)
+		if got := codexSettings(t, filepath.Join(out, "codex", "reader.toml")); len(got) != 0 {
+			t.Errorf("codex reader writes settings it inherits: %v", got)
 		}
-		if !strings.Contains(stdout, "assignment: claude reviewer model=inherit (client default) effort=inherit (client default)") {
+		if !strings.Contains(stdout, "assignment: claude reader model=inherit (client default) effort=inherit (client default)") {
 			t.Errorf("report = %s", stdout)
 		}
 		if strings.Contains(stdout, "to this account") {
@@ -487,29 +484,24 @@ func TestAssignments(t *testing.T) {
 	t.Run("an assignment reaches only its client", func(t *testing.T) {
 		out := temp(t)
 		assigned := map[string]Assigned{
-			"reviewer":    {Client: "codex", Model: "gpt-6.1-sol", Effort: "high", Source: "preset:diversity"},
-			"executor":    {Client: "opencode", Model: "openai/gpt-5.5", Effort: "high", Source: "override"},
-			"code-search": {Client: "claude", Model: "haiku", Source: "preset:diversity"},
-			"review-bugs": {Client: "claude", Model: "sonnet", Effort: "max", Source: "reviewer"},
+			"reader": {Client: "codex", Model: "gpt-6.1-sol", Effort: "high", Source: "preset:diversity"},
+			"worker": {Client: "opencode", Model: "openai/gpt-5.5", Effort: "high", Source: "standard, set"},
 		}
 		code, stdout, stderr := runWith(t, assigned, repoRoot(), out)
 		if code != 0 {
 			t.Fatalf("generate exited %d: %s", code, stderr)
 		}
-		if got := codexSettings(t, filepath.Join(out, "codex", "reviewer.toml")); strings.Join(got, "|") != `model = "gpt-6.1-sol"|model_reasoning_effort = "high"` {
-			t.Errorf("codex reviewer settings = %v", got)
+		if got := codexSettings(t, filepath.Join(out, "codex", "reader.toml")); strings.Join(got, "|") != `model = "gpt-6.1-sol"|model_reasoning_effort = "high"` {
+			t.Errorf("codex reader settings = %v", got)
 		}
-		assertHead(t, filepath.Join(out, "claude", "reviewer.md"), []string{"model: inherit"})
-		assertHead(t, filepath.Join(out, "opencode", "executor.md"), []string{"model: openai/gpt-5.5", "reasoningEffort: high"})
-		assertHead(t, filepath.Join(out, "claude", "executor.md"), []string{"model: inherit"})
-		assertHead(t, filepath.Join(out, "claude", "code-search.md"), []string{"model: haiku"})
-		assertHead(t, filepath.Join(out, "claude", "review-bugs.md"), []string{"model: sonnet", "effort: max"})
+		assertHead(t, filepath.Join(out, "claude", "reader.md"), []string{"model: inherit"})
+		assertHead(t, filepath.Join(out, "opencode", "worker.md"), []string{"model: openai/gpt-5.5", "reasoningEffort: high"})
+		assertHead(t, filepath.Join(out, "claude", "worker.md"), []string{"model: inherit"})
 		for _, want := range []string{
-			"assignment: codex reviewer model=gpt-6.1-sol (preset:diversity) effort=high (preset:diversity)",
-			"assignment: opencode executor model=openai/gpt-5.5 (override) effort=high (override)",
-			"assignment: claude code-search model=haiku (preset:diversity) effort=inherit (preset:diversity)",
-			"unverified: claude review-bugs model sonnet is available to this account",
-			"unverified: claude review-bugs effort max is supported by its model",
+			"assignment: codex reader model=gpt-6.1-sol (preset:diversity) effort=high (preset:diversity)",
+			"assignment: opencode worker model=openai/gpt-5.5 (standard, set) effort=high (standard, set)",
+			"unverified: opencode worker model openai/gpt-5.5 is available to this account",
+			"unverified: codex reader effort high is supported by its model",
 		} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("report lacks %q:\n%s", want, stdout)
@@ -518,7 +510,7 @@ func TestAssignments(t *testing.T) {
 		if code, stdout, _ := runWith(t, assigned, "--check", repoRoot(), out); code != 0 {
 			t.Fatalf("check exited %d: %s", code, stdout)
 		}
-		if code, stdout, _ := runCommand(t, "--check", repoRoot(), out); code != 1 || !strings.Contains(stdout, "changed: codex/reviewer.toml") {
+		if code, stdout, _ := runCommand(t, "--check", repoRoot(), out); code != 1 || !strings.Contains(stdout, "changed: codex/reader.toml") {
 			t.Fatalf("check without the assignment = %d, %q", code, stdout)
 		}
 	})
@@ -540,11 +532,11 @@ func TestAssignments(t *testing.T) {
 		}
 		for expected, a := range cases {
 			t.Run(expected, func(t *testing.T) {
-				assigned := map[string]Assigned{"reviewer": a}
+				assigned := map[string]Assigned{"reader": a}
 				for _, flags := range [][]string{{}, {"--check"}} {
 					args := append(append([]string{}, flags...), repoRoot(), out)
 					code, _, stderr := runWith(t, assigned, args...)
-					if code != 1 || !strings.Contains(stderr, "reviewer") {
+					if code != 1 || !strings.Contains(stderr, "reader") {
 						t.Fatalf("flags %v: exit %d, stderr %q", flags, code, stderr)
 					}
 					if !deepEqualStrings(treeOf(t, out), before) {
@@ -592,17 +584,17 @@ func TestAssignments(t *testing.T) {
 
 func TestCheckDetectsWideningBesideAssignments(t *testing.T) {
 	out := temp(t)
-	assigned := map[string]Assigned{"reviewer": {Client: "opencode", Model: "openai/gpt-5.5", Effort: "high"}}
+	assigned := map[string]Assigned{"reader": {Client: "opencode", Model: "openai/gpt-5.5", Effort: "high"}}
 	if code, _, stderr := runWith(t, assigned, repoRoot(), out); code != 0 {
 		t.Fatalf("generate exited %d: %s", code, stderr)
 	}
-	target := filepath.Join(out, "opencode", "reviewer.md")
+	target := filepath.Join(out, "opencode", "reader.md")
 	text := readFile(t, target)
 	if err := os.WriteFile(target, []byte(strings.Replace(text, "  \"*\": deny", "  \"*\": allow", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, stdout, _ := runWith(t, assigned, "--check", repoRoot(), out)
-	if code != 1 || !strings.Contains(stdout, "widened: opencode/reviewer.md") {
+	if code != 1 || !strings.Contains(stdout, "widened: opencode/reader.md") {
 		t.Fatalf("check = %d, %q", code, stdout)
 	}
 }
@@ -659,61 +651,6 @@ func deepEqualStrings(a, b map[string]string) bool {
 		}
 	}
 	return true
-}
-
-func TestLensExtendsTheReviewer(t *testing.T) {
-	out := temp(t)
-	if code, _, stderr := runCommand(t, repoRoot(), out); code != 0 {
-		t.Fatalf("generate exited %d: %s", code, stderr)
-	}
-	lens := readFile(t, filepath.Join(out, "claude", "review-spec.md"))
-	body := func(name string) string {
-		t.Helper()
-		parts := strings.SplitN(readFile(t, filepath.Join(repoRoot(), "skills", "delivery", "review", "roles", name)), "---\n", 3)
-		if len(parts) != 3 {
-			t.Fatalf("%s has no frontmatter", name)
-		}
-		return strings.TrimSpace(parts[2])
-	}
-	core, own := strings.Index(lens, body("reviewer.md")), strings.Index(lens, body("review-spec.md"))
-	if core < 0 || own < core {
-		t.Errorf("review-spec does not carry the reviewer text followed by its lens:\n%s", lens)
-	}
-	for _, want := range []string{"name: review-spec\n", "permissionMode: dontAsk\n", "models read-guard"} {
-		if !strings.Contains(lens, want) {
-			t.Errorf("review-spec lacks %q", want)
-		}
-	}
-}
-
-func TestExtendsIsOneLevelDeep(t *testing.T) {
-	dir := temp(t)
-	config := rootCopy(t, dir)
-	base := definition(dir, "reviewer")
-	raw := readFile(t, base)
-	if err := os.WriteFile(base, []byte(strings.Replace(raw, "access: read-search\n", "access: read-search\nextends: review-spec.md\n", 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "extends another definition itself") {
-		t.Errorf("exit %d, stderr %q", code, stderr)
-	}
-}
-
-func TestExtendsRequiresTheSameAccess(t *testing.T) {
-	dir := temp(t)
-	config := rootCopy(t, dir)
-	base := readFile(t, definition(dir, "reviewer"))
-	writable := strings.Replace(strings.Replace(base, "access: read-search", "access: implement", 1), "name: reviewer", "name: unassigned", 1)
-	lens := definition(dir, "review-bugs")
-	if err := os.WriteFile(filepath.Join(filepath.Dir(lens), "writable-base.md"), []byte(writable), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(lens, []byte(strings.Replace(readFile(t, lens), "extends: reviewer.md", "extends: writable-base.md", 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, stderr := runCommand(t, config, filepath.Join(dir, "out")); code != 1 || !strings.Contains(stderr, "the access of the definition extending it") {
-		t.Errorf("exit %d, stderr %q", code, stderr)
-	}
 }
 
 func TestEveryRoleEndsWithTheDelegateRules(t *testing.T) {

@@ -13,8 +13,8 @@ import (
 	"github.com/jvillegasd/harness/internal/ui"
 )
 
-// This file is what `show`, `tier show`, `role show`, and `role resolve`
-// print: one report, drawn with the ui design system or encoded as JSON.
+// This file is what `show` and `tier show` print: one report, drawn with the
+// ui design system or encoded as JSON.
 
 type tierView struct {
 	Effort    string   `json:"effort"`
@@ -26,8 +26,8 @@ type tierView struct {
 	Problem   string   `json:"problem,omitempty"`
 	// Fallback is the tier its roles fall back to when its model is not listed.
 	Fallback string `json:"fallback,omitempty"`
-	// Others is what each other client runs at this tier, for a role set to
-	// that client; a client with no model for the tier is left out.
+	// Others is what each other client runs at this tier, for a launch routed
+	// to that client; a client with no model for the tier is left out.
 	Others []clientModel `json:"others"`
 	// Presets is what serves this tier under each preset.
 	Presets map[string]clientModel `json:"presets"`
@@ -40,11 +40,11 @@ type clientModel struct {
 	Model  string `json:"model"`
 	// Tier is the tier it falls back to, when the client lists no model for this one.
 	Tier string `json:"tier,omitempty"`
-	// Problem says why the model cannot run, as role resolve would.
+	// Problem says why the model cannot run.
 	Problem string `json:"problem,omitempty"`
 }
 
-// others lists every model a role set to a tier may run on besides the one
+// others lists every model a launch at a tier may run on besides the one
 // that serves it: each client's model for the tier, falling back as Resolve
 // does, and each other Claude alias made for the tier, such as fable for heavy.
 func (c Choice) others(tier string, served clientModel, cat *Catalog) []clientModel {
@@ -89,7 +89,6 @@ type roleView struct {
 	Source  string `json:"source"`
 	Note    string `json:"note"`
 	Problem string `json:"problem,omitempty"`
-	generic bool
 }
 
 type report struct {
@@ -115,13 +114,13 @@ func (c Choice) report(cat *Catalog) report {
 		}
 		out.Tiers = append(out.Tiers, v)
 	}
-	for _, name := range AllRoles {
-		out.Roles = append(out.Roles, view(c.Resolve(name, Launch{}, cat)))
+	for _, name := range Roles {
+		out.Roles = append(out.Roles, view(c.Resolve(name, cat)))
 	}
 	return out
 }
 
-// underPreset is what a role at the tier runs on under a preset, resolved as
+// underPreset is what a launch at the tier runs on under a preset, resolved as
 // Resolve does: when the client lists no model it falls back to the next
 // tier, served by that tier's own binding. A direct model also returns its
 // client's other models for the tier; a fallback runs at another tier, so it
@@ -157,7 +156,7 @@ func sameClient(others []clientModel, client string) []string {
 }
 
 func view(r Resolved) roleView {
-	return roleView{Role: r.Role, Tier: r.Tier, Client: r.Client, Model: cmp.Or(r.Model, "unavailable"), Effort: cmp.Or(r.Effort, "inherit"), Source: r.Source, Note: r.Note, Problem: problem(r.Err), generic: role(r.Role).Generic}
+	return roleView{Role: r.Role, Tier: r.Tier, Client: r.Client, Model: cmp.Or(r.Model, "unavailable"), Effort: cmp.Or(r.Effort, "inherit"), Source: r.Source, Note: r.Note, Problem: problem(r.Err)}
 }
 
 // problem says why a model is missing: not listed, or a catalog that could not be read.
@@ -177,14 +176,15 @@ func writeJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
-// drawTree draws a card per tier, then each tier's roles hanging under its pill.
+// drawTree draws a card per tier, then the reader and worker profiles hanging
+// under the pill of the tier they install at.
 func drawTree(s ui.Style, rep report, w io.Writer) {
 	fmt.Fprintln(w, s.Title("harness models", "preset "+rep.Preset, "~/.harness/state.json"))
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, s.Title("tier defaults", "preset "+rep.Preset))
 	drawCards(s, rep, w)
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, s.Title("roles", "the model each role runs on"))
+	fmt.Fprintln(w, s.Title("profiles", "the model each installed agent runs on"))
 	for i, t := range rep.Tiers {
 		fmt.Fprintln(w)
 		fmt.Fprintln(w, s.Pill(ui.Hue(i), t.Tier, 8))
@@ -195,7 +195,7 @@ func drawTree(s ui.Style, rep report, w io.Writer) {
 			}
 		}
 		if len(members) == 0 {
-			fmt.Fprintln(w, s.Branch(true)+s.Dim("no roles; the worker on request"))
+			fmt.Fprintln(w, s.Branch(true)+s.Dim("no profile installs here; route a launch here on request"))
 		}
 		for j, r := range members {
 			last := j == len(members)-1
@@ -265,20 +265,17 @@ func drawChoice(s ui.Style, m clientModel, alternatives []string) string {
 
 func tierProblem(t tierView) string {
 	if t.Fallback != "" {
-		return strings.TrimSuffix(t.Problem, "; install renders the client default") + "; roles at " + t.Tier + " fall back to " + t.Fallback
+		return strings.TrimSuffix(t.Problem, "; install renders the client default") + "; launches at " + t.Tier + " fall back to " + t.Fallback
 	}
 	return t.Problem
 }
 
-// drawMember is a role under its tier: its name, effort, the model it runs
+// drawMember is a profile under its tier: its name, effort, the model it runs
 // on, and where it came from.
 func drawMember(s ui.Style, r roleView) string {
 	line := ui.Pad(r.Role, 13) + " " + s.Dim("effort") + " " + drawEffort(s, r.Effort)
 	line += "  " + s.Resolved(r.Client, r.Model)
-	if a := annotation(s, r); a != "" {
-		line += "  " + a
-	}
-	return line
+	return line + "  " + s.Dim("tier chosen at launch")
 }
 
 func drawEffort(s ui.Style, effort string) string {
@@ -286,20 +283,6 @@ func drawEffort(s ui.Style, effort string) string {
 		return s.Dim(ui.Pad("default", 7))
 	}
 	return ui.Pad(effort, 7)
-}
-
-func annotation(s ui.Style, r roleView) string {
-	switch {
-	case r.Source == "override":
-		return s.Accent("set")
-	case r.Source == "reviewer":
-		return s.Dim("via reviewer")
-	case r.Source == "launch":
-		return s.Dim("at launch")
-	case r.generic:
-		return s.Dim("tier chosen at launch")
-	}
-	return ""
 }
 
 func memberProblems(r roleView) []string {
@@ -317,19 +300,4 @@ func memberProblems(r roleView) []string {
 func drawTiers(s ui.Style, rep report, w io.Writer) {
 	fmt.Fprintln(w, s.Title("harness models tier", "preset "+rep.Preset))
 	drawCards(s, rep, w)
-}
-
-// drawRoles draws one row per role, for `role show` and `role resolve`.
-func drawRoles(s ui.Style, roles []roleView, w io.Writer) {
-	for _, r := range roles {
-		i := slices.Index(Tiers, r.Tier)
-		line := ui.Pad(r.Role, 13) + " " + s.Color(ui.Hue(i), ui.Pad(r.Tier, 9)) + " " + s.Resolved(r.Client, ui.Pad(r.Model, 14)) + "  " + s.Dim("effort") + " " + drawEffort(s, r.Effort)
-		if a := annotation(s, r); a != "" {
-			line += "  " + a
-		}
-		fmt.Fprintln(w, strings.TrimRight(line, " "))
-		for _, p := range memberProblems(r) {
-			fmt.Fprintln(w, "  "+s.Warn(p))
-		}
-	}
 }

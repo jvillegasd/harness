@@ -322,7 +322,7 @@ func (in *installer) install() {
 		in.end(in.counted("skills"))
 	}
 	if in.has("agents") {
-		in.begin("agents", fmt.Sprintf("%d roles for %s", len(models.AllRoles), strings.Join(in.clients, ", ")))
+		in.begin("agents", fmt.Sprintf("%d profiles for %s", len(models.Roles), strings.Join(in.clients, ", ")))
 		in.drawAssignments()
 		in.flush("agents")
 		in.end(in.counted("agents"))

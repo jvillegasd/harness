@@ -109,40 +109,6 @@ func TestPickerPresetStoresWhatSetStores(t *testing.T) {
 	}
 }
 
-func TestPickerSetsARoleTierClientAndEffort(t *testing.T) {
-	p := choose(t, fresh(catalogOf(nil, nil)), "custom")
-	p = choose(t, p, "reviewer")
-	p = choose(t, p, "standard")
-	p = choose(t, p, "claude")
-	if got := p.options(); !slices.Equal(got, claudeEfforts["sonnet"]) {
-		t.Errorf("efforts offered for the standard tier on claude: %v", got)
-	}
-	p = choose(t, p, "high")
-	p = choose(t, p, "save")
-	path := statePath(t)
-	if wrote, err := p.save(path); err != nil || !wrote {
-		t.Fatalf("save wrote=%v err=%v", wrote, err)
-	}
-	out := show(t, path)
-	if !strings.Contains(out, "reviewer tier=standard client=claude model=sonnet effort=high (override)") {
-		t.Errorf("override not stored:\n%s", out)
-	}
-	if !strings.Contains(out, "code-search tier=fast client=claude model=haiku effort=inherit (preset:balanced)") {
-		t.Errorf("override leaked into another role:\n%s", out)
-	}
-}
-
-func TestPickerOffersEffortsOfTheResolvedModel(t *testing.T) {
-	haiku := choose(t, choose(t, choose(t, choose(t, fresh(catalogOf(nil, nil)), "custom"), "executor"), "fast"), "claude")
-	if got := haiku.options(); !slices.Equal(got, []string{""}) {
-		t.Errorf("haiku efforts offered %v", got)
-	}
-	sol := choose(t, choose(t, choose(t, choose(t, fresh(codexCatalogOf()), "custom"), "reviewer"), keep), "codex")
-	if got := sol.options(); !slices.Equal(got, []string{"", "low", "high", "ultra"}) {
-		t.Errorf("efforts offered for the reviewer's tier on codex: %v", got)
-	}
-}
-
 func TestPickerServesATierFromAClient(t *testing.T) {
 	clients := choose(t, choose(t, fresh(codexCatalogOf()), "custom"), "high")
 	if got := clients.options(); !slices.Equal(got, []string{"claude", "codex"}) {
@@ -173,10 +139,10 @@ func TestPickerHidesOpenCodeWhenItListsNothing(t *testing.T) {
 }
 
 func TestPickerCancelWritesNothing(t *testing.T) {
-	custom := choose(t, choose(t, choose(t, fresh(catalogOf(nil, nil)), "custom"), "executor"), "high")
+	custom := choose(t, choose(t, choose(t, fresh(catalogOf(nil, nil)), "custom"), "high"), "claude")
 	for name, p := range map[string]picker{
 		"menu":          fresh(catalogOf(nil, nil)),
-		"after an edit": choose(t, choose(t, custom, "claude"), "high"),
+		"after an edit": choose(t, custom, "sonnet"),
 	} {
 		p = drive(t, p, keyDown, keyUp)
 		next, cmd := p.Update(keyQ)
@@ -197,110 +163,11 @@ func TestPickerCancelWritesNothing(t *testing.T) {
 	}
 }
 
-func TestPickerOffersEffortsAfterTheTiersItQueued(t *testing.T) {
-	p := choose(t, choose(t, choose(t, fresh(codexCatalogOf()), "custom"), "high"), "codex")
-	p = choose(t, p, newest)
-	p = choose(t, choose(t, choose(t, p, "reviewer"), keep), keep)
-	if got := p.options(); !slices.Equal(got, []string{"", "low", "high", "ultra"}) {
-		t.Errorf("efforts ignore the queued codex tier: %v", got)
-	}
-}
-
-func TestPickerKeepLeavesAnExistingOverride(t *testing.T) {
-	listingPath(t)
-	path := filepath.Join(t.TempDir(), "state.json")
-	if _, err := run(path, []string{"role", "set", "executor", "--tier", "high"}, &strings.Builder{}); err != nil {
-		t.Fatal(err)
-	}
-	choice, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := choose(t, choose(t, choose(t, choose(t, newPicker(new(Catalog), choice), "custom"), "executor"), keep), keep)
-	p = choose(t, choose(t, p, "xhigh"), "save")
-	if _, err := p.save(path); err != nil {
-		t.Fatal(err)
-	}
-	if out := show(t, path); !strings.Contains(out, "executor tier=high client=claude model=opus effort=xhigh (override)") {
-		t.Errorf("keep did not keep the tier:\n%s", out)
-	}
-}
-
 func TestPickerMapsAClaudeTierToAnAlias(t *testing.T) {
 	p := choose(t, choose(t, choose(t, fresh(catalogOf(nil, nil)), "custom"), "heavy"), "claude")
 	p = choose(t, choose(t, p, "fable"), "save")
 	if !slices.Equal(p.sets[0], []string{"tier", "set", "heavy", "--client", "claude", "--model", "fable"}) {
 		t.Errorf("tier set %v", p.sets)
-	}
-}
-
-func TestPickerOffersOnlyClientsWithAModelAtTheRolesTier(t *testing.T) {
-	listingPath(t)
-	p := choose(t, choose(t, choose(t, newPicker(new(Catalog), Choice{}), "custom"), "reviewer"), keep)
-	if got := p.options(); slices.Contains(got, "opencode") || !slices.Contains(got, "codex") {
-		t.Errorf("clients offered for the reviewer at high: %v, want codex and not opencode", got)
-	}
-}
-
-func TestPickerRefusesAChangeSaveWouldRefuse(t *testing.T) {
-	listingPath(t)
-	p := choose(t, newPicker(new(Catalog), Choice{}), "custom")
-	p = choose(t, choose(t, choose(t, p, "high"), "codex"), newest)
-	p.name, p.tier, p.client, p.step = "reviewer", "", "opencode", stepRoleEffort
-	p = choose(t, p, "")
-	if p.step != stepRoleEffort || !strings.Contains(p.View().Content, "! opencode has no model for the high tier") {
-		t.Errorf("a refused pick left step %d:\n%s", p.step, p.View().Content)
-	}
-	if len(p.sets) != 1 {
-		t.Fatalf("pending = %v, want only the tier change", p.sets)
-	}
-	p.step, p.cursor = stepName, len(p.options())-1
-	p = choose(t, p, "save")
-	path := statePath(t)
-	if wrote, err := p.save(path); err != nil || !wrote {
-		t.Fatalf("the valid change was not saved: wrote=%v err=%v", wrote, err)
-	}
-}
-
-func TestPickerDefaultEffortClearsAnEffortTheNewModelLacks(t *testing.T) {
-	listingPath(t)
-	p := choose(t, newPicker(new(Catalog), Choice{}), "custom")
-	p = choose(t, choose(t, choose(t, choose(t, p, "reviewer"), keep), keep), "high")
-	p = choose(t, choose(t, choose(t, choose(t, p, "reviewer"), "fast"), keep), "")
-	p = choose(t, p, "save")
-	path := statePath(t)
-	if wrote, err := p.save(path); err != nil || !wrote {
-		t.Fatalf("moving the reviewer to haiku was not saved: wrote=%v err=%v", wrote, err)
-	}
-	choice, _ := Load(path)
-	if ov := choice.Roles["reviewer"]; ov.Tier != "fast" || ov.Effort != "" {
-		t.Errorf("reviewer override = %+v, want tier fast and no effort", ov)
-	}
-}
-
-func TestPickerResetsATierAndARole(t *testing.T) {
-	listingPath(t)
-	choice := Choice{Tiers: map[string]Binding{"high": {Client: "codex"}}, Roles: map[string]Override{"reviewer": {Client: "codex"}}}
-	p := choose(t, newPicker(new(Catalog), choice), "custom")
-	p = choose(t, choose(t, p, "high"), reset)
-	p = choose(t, choose(t, p, "reviewer"), reset)
-	if got := fmt.Sprint(p.sets); got != "[[tier reset high] [role reset reviewer]]" {
-		t.Fatalf("pending = %s", got)
-	}
-	if opts := choose(t, p, "executor").options(); slices.Contains(opts, reset) {
-		t.Errorf("reset offered for a role with nothing set: %v", opts)
-	}
-}
-
-func TestPickerKeepClearsAPickMadeBeforeEsc(t *testing.T) {
-	listingPath(t)
-	back := func(p picker) picker { next, _ := p.Update(keyEsc); return next.(picker) }
-	p := choose(t, choose(t, choose(t, newPicker(new(Catalog), Choice{}), "custom"), "reviewer"), "fast")
-	p = choose(t, choose(t, choose(t, back(p), keep), keep), "")
-	q := choose(t, choose(t, choose(t, choose(t, newPicker(new(Catalog), Choice{}), "custom"), "executor"), keep), "codex")
-	q = choose(t, choose(t, back(q), keep), "")
-	if len(p.sets)+len(q.sets) != 0 {
-		t.Errorf("keep after esc still queued the earlier pick: %v %v", p.sets, q.sets)
 	}
 }
 
@@ -313,8 +180,8 @@ func TestPickerOffersAntigravityModelsAndEfforts(t *testing.T) {
 	if got := models.options(); !slices.Equal(got, []string{newest, "gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"}) {
 		t.Errorf("antigravity models offered %v", got)
 	}
-	efforts := choose(t, choose(t, choose(t, choose(t, fresh(antigravityCatalogOf()), "custom"), "reviewer"), keep), "antigravity")
-	if got := efforts.options(); !slices.Equal(got, []string{"", "low", "medium", "high", "xhigh"}) {
+	efforts := drive(t, choose(t, choose(t, models, newest), "high"), tea.KeyPressMsg{Code: 'e', Text: "e"})
+	if got := efforts.options(); !slices.Equal(got, []string{tierDefault, "low", "medium", "high", "xhigh"}) {
 		t.Errorf("antigravity efforts offered %v", got)
 	}
 }
@@ -340,5 +207,46 @@ func TestPickerEditsTierEffortAndOrderedFallbacks(t *testing.T) {
 	c, err := Load(path)
 	if err != nil || c.Tiers["high"].Effort != "high" || !slices.Equal(c.Tiers["high"].Fallbacks, []string{"codex", "antigravity"}) {
 		t.Errorf("loaded %+v, err=%v", c, err)
+	}
+}
+
+func TestPickerOffersOnlyTiers(t *testing.T) {
+	p := choose(t, fresh(catalogOf(nil, nil)), "custom")
+	if got := p.options(); !slices.Equal(got, append(slices.Clone(Tiers), "save")) {
+		t.Errorf("the picker offers %v, want only the tiers and save", got)
+	}
+}
+
+func TestPickerRefusesAChangeSaveWouldRefuse(t *testing.T) {
+	listingPath(t)
+	p := choose(t, newPicker(new(Catalog), Choice{}), "custom")
+	p = choose(t, choose(t, choose(t, p, "high"), "codex"), newest)
+	p.name, p.client, p.step = "fast", "codex", stepTierModel
+	next, _ := p.pick("gpt-nope")
+	p = next.(picker)
+	if p.step != stepTierModel || !strings.Contains(p.View().Content, `! codex has no model "gpt-nope"`) {
+		t.Errorf("a refused pick left step %d:\n%s", p.step, p.View().Content)
+	}
+	if len(p.sets) != 1 {
+		t.Fatalf("pending = %v, want only the tier change", p.sets)
+	}
+	p.step, p.cursor = stepName, 0
+	p = choose(t, p, "save")
+	path := statePath(t)
+	if wrote, err := p.save(path); err != nil || !wrote {
+		t.Fatalf("the valid change was not saved: wrote=%v err=%v", wrote, err)
+	}
+}
+
+func TestPickerResetsATier(t *testing.T) {
+	listingPath(t)
+	choice := Choice{Tiers: map[string]Binding{"high": {Client: "codex"}}}
+	p := choose(t, newPicker(new(Catalog), choice), "custom")
+	p = choose(t, choose(t, p, "high"), reset)
+	if got := fmt.Sprint(p.sets); got != "[[tier reset high]]" {
+		t.Fatalf("pending = %s", got)
+	}
+	if opts := choose(t, p, "fast").options(); slices.Contains(opts, reset) {
+		t.Errorf("reset offered for a tier with nothing set: %v", opts)
 	}
 }

@@ -11,7 +11,7 @@ This page covers `harness` command behavior that does not fit in `--help`. For t
 | `packages` | node, gh, and uv | Tool |
 | `mcps` | Engram and agent-browser, and their registration in each client | Tool and managed config |
 | `skills` | The skills, copied into each client | Managed config |
-| `agents` | The role agents, rendered for each client | Managed config |
+| `agents` | The `reader` and `worker` agents, rendered for each client | Managed config |
 | `floor` | The floor, as each client's global instructions | Managed config |
 | `settings` | Tracked client settings, compaction hooks, and command rules | Managed config |
 | `aliases` | The yolo aliases and the line that loads them from your login shell's startup file | Managed config |
@@ -108,33 +108,35 @@ After an update, read the changed skill bodies and the lockfile, then run `harne
 
 ## Models
 
-`harness models` chooses which client and model serve each tier, and which tier, client, and effort each role runs at. The [README](../README.md#models) lists the tiers and the common commands.
+`harness models` chooses which client, model, effort, and fallback clients serve each tier, and `harness models route` resolves what one launch at a tier runs on. The [README](../README.md#models) lists the tiers and the common commands.
 
 ```sh
-harness models show                                    # every tier with its roles
+harness models show                                    # every tier with the profiles installed at it
 harness models tier preset codex                       # codex (or claude, antigravity, balanced) serves every tier you have not set
 harness models tier set high --client codex            # one tier from another client
-harness models role set reviewer --client codex        # one role on another client, at its own tier
-harness models role resolve reviewer                   # the model the role launches on
-harness models role reset                              # drop every role override
-harness models reset                                   # drop every tier and role setting
+harness models tier set high --effort high             # the tier's default effort; --effort= restores it
+harness models tier set high --fallback claude,antigravity  # the order of clients to fall back to; --fallback= restores it
+harness models route high --json                       # the client, model, and effort a high-tier launch runs on
+harness models route high --other-family claude --exclude codex  # another model family, skipping an exhausted client
+harness models reset                                   # drop every tier setting
 ```
 
-A preset and a role override are separate settings. `tier preset` changes only the tiers, so the fields you set on a role earlier survive until you run `role reset`, while a field you did not set, such as the client of a role saved with only `--effort`, follows the tier and moves with the preset. A role on another client runs at that client's model for the same tier: a reviewer set to `--client codex` at `high` runs on Codex's newest `-sol` model even while Claude serves `high`, unless a Codex model is pinned for `high` with `tier set high --client codex --model <model>`, which wins over the newest model.
+`route <tier>` starts at the tier's client, or the one `--client` names, and walks the tier's fallback cascade until a client can serve the tier. `--exclude` skips clients, such as one that is out of quota, and `--other-family <client>` skips clients whose model is in the same family as that client's, falling back to the same family with a note when no other one can run. `--effort` overrides the tier's effort for this launch; an effort the model does not take is dropped to the client default with a note. With no fallbacks set, the cascade is every other client that lists a model for the tier, in the order Claude, Antigravity, Codex, OpenCode, where OpenCode counts only when a model is named for the tier. The JSON carries `tier`, `client`, `model`, `effort`, `source`, `note`, and `fallbacks`. Agents route before every launch and never change your settings to get around a limit.
 
-`show` prints two sections. `tier defaults` has one card per tier: what the tier is for, `runs on` with the model that serves it now, and one `with <preset>` line per other preset with the model that preset would serve it with. A Claude alias made for the tier follows its model as `or fable`, whether or not your plan includes it. When a client lists no model for the tier, the card shows what a role falls back to: the next tier, served by that tier's own client, such as `codex › gpt-6.1-sol at high`. A model that cannot run, such as a pinned one the client no longer lists, is marked `not runnable`. A tier you set with `tier set` keeps its client under every preset. `roles` lists each role under its tier with the model it runs on, as `<client> › <model>`. `tier show` prints the cards alone.
+Per-role overrides are retired, and so is the `role` subcommand of `harness models`: running it fails and points to `tier` and `route`. A `roles` block an older version saved in `~/.harness/state.json` is ignored when the choice is read and dropped the next time it is saved.
 
-`harness models` with no arguments, in a terminal, opens a picker. Its first screen offers each preset, with a preview of the models it runs each tier on, or `custom`. The custom screen lists every tier and role with what it runs on now, marks the ones you set with `set`, and queues each change as the `harness models` command it runs. A tier takes a client and then a model. A role takes a tier, then a client, then an effort, and never a model of its own. A tier or role marked `set` also offers `reset`. Each change is checked when you pick it, so `save` writes everything queued. `esc` goes back one screen, and `q` quits without writing.
+`show` prints two sections. `tier defaults` has one card per tier: what the tier is for, `runs on` with the model that serves it now, and one `with <preset>` line per other preset with the model that preset would serve it with. A Claude alias made for the tier follows its model as `or fable`, whether or not your plan includes it. When a client lists no model for the tier, the card shows what a launch falls back to: the next tier, served by that tier's own client, such as `codex › gpt-6.1-sol at high`. A model that cannot run, such as a pinned one the client no longer lists, is marked `not runnable`. A tier you set with `tier set` keeps its client under every preset. Each card also shows the tier's `effort` and its `fallbacks` in order. `profiles` lists the installed `reader` and `worker` agents under the tier they install at, with the model they run on, as `<client> › <model>`. `tier show` prints the cards alone.
+
+`harness models` with no arguments, in a terminal, opens a picker. Its first screen offers each preset, with a preview of the models it runs each tier on, or `custom`. The custom screen lists every tier with what it runs on now, marks the ones you set with `set`, and queues each change as the `harness models` command it runs. A tier takes a client and then a model; on the client screen, `e` edits its effort and `f` its fallback order. A tier marked `set` also offers `reset`. Each change is checked when you pick it, so `save` writes everything queued. `esc` goes back one screen, and `q` quits without writing.
 
 Each line is labeled with where it comes from:
 
 | Label | Meaning |
 | --- | --- |
-| `set` | You set this tier or role, and it is saved in `~/.harness/state.json` |
-| `via reviewer` | A review lens with no setting of its own follows the reviewer |
-| `tier chosen at launch` | The `worker`, whose tier the agent picks for each launch |
+| `set` | You set this tier, and it is saved in `~/.harness/state.json` |
+| `tier chosen at launch` | A profile, which runs at the tier the agent routes each launch to |
 
-A line with no label comes from the preset. `--json` carries each tier's `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a role set to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
+A line with no label comes from the preset. `--json` carries each tier's `effort`, `fallbacks`, `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a launch routed to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
 
 ## Change map
 

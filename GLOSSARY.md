@@ -1,6 +1,6 @@
 # Harness
 
-The shared installation of instructions, skills, and roles that Claude Code, Codex, and OpenCode work under.
+The shared installation of instructions, skills, and agent profiles that Claude Code, Codex, and OpenCode work under.
 
 ## Language
 
@@ -47,3 +47,19 @@ _Avoid_: package (unqualified), binary, dependency
 **Managed config**:
 What the harness writes into a client and owns, as opposed to the user's own config: copied skill, agent, and floor files, merged settings and hooks, MCP registrations, and the alias block. A component is a tool, managed config, or both.
 _Avoid_: managed copy, managed files, managed settings, harness config
+
+**Tier**:
+A kind of work a subagent's model is meant for: `heavy` (system design, architecture), `high` (defects, engineering, analysis, review), `standard` (scoped work with tests), or `fast` (classification, bulk reads, boilerplate). Each tier has a client and model, a default effort, and a fallback cascade, set with `harness models tier`.
+_Avoid_: model class, role tier, level
+
+**Route**:
+Resolving one launch at a tier to the client, model, and effort it runs on, with `harness models route <tier>`. An agent routes before every launch, and routes again with `--exclude` when a client is out of quota.
+_Avoid_: resolve, role resolve, assignment
+
+**Fallback cascade**:
+A tier's ordered list of clients a route tries after the tier's own client: the order set with `tier set --fallback`, or by default every other client that lists a model for the tier.
+_Avoid_: failover list, backup clients
+
+**Profile**:
+One of the two generic subagent definitions the harness installs in each client: `reader`, which only reads and searches, and `worker`, which runs commands and edits files inside its brief. A profile carries access limits, never task procedure; the brief or a skill carries the task.
+_Avoid_: role, persona, specialist, review lens

@@ -19,11 +19,11 @@
 
 ---
 
-The harness installs the same rules, skills, and helper roles into all three clients, so every agent works the same way on your machine.
+The harness installs the same rules, skills, and subagent profiles into all three clients, so every agent works the same way on your machine.
 
 ## Highlights
 
-- **One install, three clients.** `harness install` provisions the floor rules, skills, roles, MCP servers, and client settings for Claude Code, Codex, and OpenCode, and never overwrites a file you edited.
+- **One install, three clients.** `harness install` provisions the floor rules, skills, subagent profiles, MCP servers, and client settings for Claude Code, Codex, and OpenCode, and never overwrites a file you edited.
 - **You stay in control.** Agents work on their own task branches. Finished work on an agent's own task branch is pushed and opened as a ready pull request unless you say to keep it local. Merges, discards, deploys, new tickets, and messages to people wait for you.
 - **Proven review.** Independent reviewers hunt for defects without the author's reasoning, only problems a run proves are reported, and each review posts one `PASS`, `PASS+NOTES`, or `FAIL` verdict on its pull request.
 - **Guarded landing.** `/land` merges only on your request and only when the checks, the review verdict, the run-as-user verdict, and the forge gates allow it, then cleans up branches and worktrees without losing work.
@@ -66,7 +66,7 @@ You need macOS or Linux, zsh or bash, Homebrew, Go 1.26 or newer, and at least o
 2. Sign in to each client (Claude Code, Codex, OpenCode) yourself. The installer does not log in for you.
 3. Open a client in any repository and ask for what you need.
 
-The installer adds any missing packages and MCP servers, copies the rules, skills, and roles into each client, sets up the Engram memory server and agent-browser, and adds a few shell aliases. A tool you already have on your `PATH` is left exactly as it is.
+The installer adds any missing packages and MCP servers, copies the rules, skills, and subagent profiles into each client, sets up the Engram memory server and agent-browser, and adds a few shell aliases. A tool you already have on your `PATH` is left exactly as it is.
 
 After the first install, the `harness` command lives at `~/.local/bin/harness`. The [installation guide](docs/installation.md) explains what happens to files that are already there.
 
@@ -141,8 +141,8 @@ harness review level medium    # off, medium (the default), or high
 ```
 
 - **`off`:** no automatic review.
-- **`medium`:** one independent reviewer for every PR beyond docs or tests, and for local changes with a concrete risk.
-- **`high`:** adds one or two specialist reviewers where the change needs them.
+- **`medium`:** one blind reviewer on another model family for every PR beyond docs or tests, and for local changes with a concrete risk.
+- **`high`:** the same reviewer at high effort, for structural changes too, with an optional recheck of the fixes.
 
 Asking for a review always runs one at your level. [How review works](docs/review.md) walks through a review from start to finish, and each review posts its verdict as one comment on the pull request. The [`harness review` commands](docs/cli.md#review-commands) describe that comment.
 
@@ -168,7 +168,7 @@ On autopilot the agent **may** commit, push, and open pull requests, including s
 
 ## Models
 
-Each helper role (such as the executor or the reviewer) runs at a tier, the kind of work its model is meant for. You choose which client and model serve each tier, and which tier and effort each role runs at.
+Every subagent the agent launches runs at a tier, the kind of work its model is meant for. You choose which client and model serve each tier, its default effort, and the fallback cascade of clients it moves to when one cannot serve it. Before each launch the agent asks `harness models route <tier>` for the client, model, and effort to use.
 
 | Tier | Work | Claude | Codex | Antigravity |
 | --- | --- | --- | --- | --- |
@@ -179,20 +179,22 @@ Each helper role (such as the executor or the reviewer) runs at a tier, the kind
 
 ```sh
 harness models                                        # pick interactively
-harness models show                                   # see each tier and role
+harness models show                                   # see each tier and the profiles installed at it
 
 # Tiers: which client and model serve each kind of work
 harness models tier preset claude                     # balanced (default), claude, codex, or antigravity serves the tiers
 harness models tier set high --client codex           # serve a tier from another client
 harness models tier set heavy --client claude --model fable  # run a tier on another model
+harness models tier set high --effort high --fallback codex,antigravity  # a tier's default effort and fallback order
 harness models tier reset                             # back to the balanced preset
 
-# Roles: which tier, client, and effort each role runs at
-harness models role set reviewer --tier heavy --effort high  # move a role to another tier
-harness models role reset reviewer                    # the role back to its default
+# Routing: what a launch at a tier runs on
+harness models route high --json                      # the client, model, and effort for a high-tier launch
+harness models route high --other-family claude       # the same, on another model family than Claude
+harness models route high --exclude codex             # skip a client that is out of quota
 ```
 
-On Claude, the recommended models for `heavy` are Fable and Opus. It defaults to Opus because Fable is not on every plan; when yours includes Fable, map heavy to it with the `tier set heavy` line above. OpenCode has no tier names, so it serves a tier only with a model you name: `harness models tier set fast --client opencode --model <provider/model>`. `harness models show` and `harness models tier show` draw a card per tier with the model that serves it now and the model each other preset would serve it with, so you can see what `tier preset` changes before you run it. Each command that saves a choice, and the picker, applies it to the role agents of every client that already has them, so the clients pick it up without a reinstall; `harness install agents` renders them for a client that has none yet. A role assigned to the client you are in runs as a normal subagent. A role assigned to another client runs through T3 Code. The [delegation guide](docs/subagents.md) explains the roles.
+On Claude, the recommended models for `heavy` are Fable and Opus. It defaults to Opus because Fable is not on every plan; when yours includes Fable, map heavy to it with the `tier set heavy` line above. OpenCode has no tier names, so it serves a tier only with a model you name: `harness models tier set fast --client opencode --model <provider/model>`. `harness models show` and `harness models tier show` draw a card per tier with the model that serves it now and the model each other preset would serve it with, so you can see what `tier preset` changes before you run it. The harness installs two generic agent profiles in each client: `reader`, which only reads and searches, and `worker`, which may run commands and edit files inside its brief. They carry the models of the `fast` and `standard` tiers. Each command that saves a choice, and the picker, applies it to the agents of every client that already has them, so the clients pick it up without a reinstall; `harness install agents` renders them for a client that has none yet. A launch routed to the client you are in runs as a normal subagent. A launch routed to another client runs through T3 Code. The [delegation guide](docs/subagents.md) explains the profiles and routing.
 
 ## Shell aliases
 
@@ -309,7 +311,7 @@ The [command-line reference](docs/cli.md) explains each one. `harness <command> 
 | `GLOSSARY.md` | The harness's terms |
 | `cmd/harness/`, `internal/` | The `harness` command and its code |
 | `skills/` | The skills, grouped by purpose |
-| `clients/`, `roles/` | Client settings and role definitions |
+| `clients/`, `roles/` | Client settings and the `reader` and `worker` profile definitions |
 | `docs/agents/` | Tracker settings, epics (`epics/`), task documents (`tasks/`), and ticket drafts (`tickets/`) |
 
 Run every check before you hand off a change:
@@ -333,7 +335,7 @@ These pages are written for people. Agents keep them accurate but never take ins
 | --- | --- |
 | [Working with the harness](docs/workflow.md) | Pick a skill, understand jvillegasd-mode, and follow work from request to merge |
 | [How review works](docs/review.md) | See what reviewers do and which findings reach you |
-| [Delegation](docs/subagents.md) | Learn the helper roles and their limits |
+| [Delegation](docs/subagents.md) | Learn the subagent profiles, model routing, and their limits |
 | [Installation and your files](docs/installation.md) | See how install and uninstall treat files already on your machine |
 | [Command-line reference](docs/cli.md) | Look up `harness` command behavior beyond `--help` |
 

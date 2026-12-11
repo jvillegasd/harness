@@ -1,6 +1,7 @@
 package models
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -13,14 +14,14 @@ import (
 	"github.com/jvillegasd/harness/internal/ui"
 )
 
-const usage = `usage: harness models [show|reset|route <tier>|tier <command>|role <command>]
+const usage = `usage: harness models [show|reset|route <tier>|tier <command>]
 
-A tier is a kind of work with a primary client, model, effort, and client fallbacks. A role runs at a tier,
-and may run on another client or at another effort.
+A tier is a kind of work with a primary client, model, effort, and client fallbacks. A parent routes each
+launch to a tier with route; the reader and worker agents install at the fast and standard tiers.
 
-  (no arguments, in a terminal)                 Pick a preset, or set tiers and roles one by one
-  show [--json]                                 Print every tier with the roles that run at it
-  reset                                         Drop every tier and role setting
+  (no arguments, in a terminal)                 Pick a preset, or set tiers one by one
+  show [--json]                                 Print every tier with the profiles that install at it
+  reset                                         Drop every tier setting
 
 Tiers: which client and model serve each kind of work
   tier show [--json]                            Print each tier's client, model, effort, and fallbacks
@@ -32,15 +33,6 @@ Tiers: which client and model serve each kind of work
   route <tier> [--client <c>] [--effort <e>] [--other-family <current-client>] [--exclude <c1,c2>] [--json]
                                                 Resolve a runnable model in cascade order
 
-Roles: which tier, client, and effort each role runs at
-  role show [--json]                            Print each role's tier, client, model, effort, and source
-  role set <role> [--tier <t>] [--client <c>] [--effort <e>]
-                                                Override a role; what it leaves out stays as it was
-  role reset [<role>]                           Drop one role's override, or every override
-  role resolve <role> [--tier <t>] [--client <c>] [--effort <e>] [--json]
-                                                Print the model the role launches on; --tier, --client,
-                                                and --effort are launch choices for reader and worker
-
 Tiers, strongest first: heavy (system design, architecture), high (defects, engineering, analysis),
 standard (scoped work with tests), fast (classification, gathering data in volume, boilerplate).
 Claude runs opus for heavy and high (fable also fits heavy), sonnet, haiku.
@@ -48,13 +40,12 @@ Codex runs its newest listed -astra, -sol, -terra, -luna model.
 Antigravity runs its newest listed -neon (heavy and high), -carbon, -hydrogen model (effort defaults to medium).
 OpenCode runs only a model named with tier set <tier>.
 heavy falls back to high when no heavy model is listed.
-A review lens (review-bugs, review-spec, review-risk) follows the reviewer until it is set on its own.
 
 The choice is stored in ~/.harness/state.json. Saving it with set, preset, reset, or the picker renders
-the role agents again for each client that already has them; ` + "`harness install agents`" + ` renders them for the rest.
+the reader and worker agents again for each client that already has them; ` + "`harness install agents`" + ` renders them for the rest.
 `
 
-// Apply renders the role agents again from the saved choice and returns an
+// Apply renders the reader and worker agents again from the saved choice and returns an
 // exit status. The installer provides it, so this package writes no client file.
 type Apply func(stdout, stderr io.Writer) int
 
@@ -92,7 +83,7 @@ func Command(args []string, stdout, stderr io.Writer, apply Apply) int {
 	}
 	if saved && apply != nil {
 		if code := apply(stdout, stderr); code != 0 {
-			fmt.Fprintln(stderr, "harness models: the choice is saved, but the role agents were not rendered; run `harness install agents`")
+			fmt.Fprintln(stderr, "harness models: the choice is saved, but the reader and worker agents were not rendered; run `harness install agents`")
 			return code
 		}
 	}
@@ -129,7 +120,7 @@ func run(path string, args []string, stdout io.Writer) (bool, error) {
 	case "route":
 		return false, routeCommand(path, args[1:], stdout)
 	case "role":
-		return roleCommand(path, args[1:], stdout)
+		return false, errors.New("unknown subcommand \"role\": fixed roles were retired; set a tier's client, model, effort, and fallbacks with `harness models tier set <tier>`, and resolve a launch with `harness models route <tier>`")
 	case "show":
 		asJSON, err := jsonFlag("show", args[1:])
 		if err != nil {
@@ -147,7 +138,7 @@ func run(path string, args []string, stdout io.Writer) (bool, error) {
 		return false, nil
 	case "reset":
 		if len(args) > 1 {
-			return false, fmt.Errorf("reset takes no name; drop one setting with `harness models tier reset %s` or `role reset %s`", args[1], args[1])
+			return false, fmt.Errorf("reset takes no name; drop one tier's setting with `harness models tier reset %s`", args[1])
 		}
 		return true, Save(path, Choice{})
 	}
@@ -166,28 +157,19 @@ func jsonFlag(command string, args []string) (bool, error) {
 }
 
 // change applies one of the picker's queued edits, each spelled as the
-// command that makes it: tier preset, tier set, or role set.
+// command that makes it: tier preset, tier set, or tier reset.
 func change(choice Choice, args []string, cat *Catalog) (Choice, error) {
 	switch strings.Join(args[:min(2, len(args))], " ") {
 	case "tier preset":
 		return setPreset(choice, args[2:])
 	case "tier set":
 		return setTier(choice, args[2:], cat)
-	case "role set":
-		return setRole(choice, args[2:], cat)
 	case "tier reset":
 		if len(args) != 3 || knownTier(args[2]) != nil {
 			return choice, fmt.Errorf("tier reset takes one tier")
 		}
 		choice.Tiers = maps.Clone(choice.Tiers)
 		delete(choice.Tiers, args[2])
-		return choice, nil
-	case "role reset":
-		if len(args) != 3 || knownRole(args[2]) != nil {
-			return choice, fmt.Errorf("role reset takes one role")
-		}
-		choice.Roles = maps.Clone(choice.Roles)
-		delete(choice.Roles, args[2])
 		return choice, nil
 	}
 	return choice, fmt.Errorf("unknown change %q", strings.Join(args, " "))

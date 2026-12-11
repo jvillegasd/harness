@@ -4,7 +4,7 @@ This page explains what `harness install` and `harness uninstall` do to files th
 
 ## How the harness tells its files from yours
 
-Each time the installer copies a file into a client (a skill, the floor, or a role definition), it records the file's path and a hash of its content in `~/.harness/state.json`. On the next run it compares what is on disk with that record:
+Each time the installer copies a file into a client (a skill, the floor, or an agent definition), it records the file's path and a hash of its content in `~/.harness/state.json`. On the next run it compares what is on disk with that record:
 
 - **Same hash as recorded:** the harness wrote it and you have not touched it, so the harness may replace or remove it.
 - **Different hash, or no record:** you edited it, or it was never the harness's. The harness archives it or leaves it alone.

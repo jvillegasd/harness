@@ -26,9 +26,8 @@ on its own; an explicit request for a review always runs.
   medium  Agents review every pull request above tests-docs, and local work
           only when critical or a named concrete risk, with one hunter.
           The default.
-  high    Agents review structural and riskier changes with a general
-          reviewer plus specialists, an executor to run findings, and one
-          fix recheck.
+  high    Agents review structural and riskier changes with a blind reader
+          at high effort and one optional follow-up round after fixes.
 
 At every level only findings a run proves are kept; the rest are counted
 as dropped.

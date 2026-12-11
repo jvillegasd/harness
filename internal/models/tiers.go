@@ -156,44 +156,6 @@ func versionOf(s string) []int {
 	return out
 }
 
-// TierOf names the tier of a Claude alias or a Codex/Antigravity slug, or "".
-func TierOf(client, model string) string {
-	if client == "claude" {
-		return claudeTiers[model]
-	}
-	if client == "antigravity" {
-		for _, tier := range []string{"high", "standard", "fast"} {
-			if rest, ok := strings.CutSuffix(model, "-"+tierModels[client][tier]); ok && len(versionOf(rest)) > 0 {
-				return tier
-			}
-		}
-		return ""
-	}
-	for tier, family := range tierModels[client] {
-		if strings.HasSuffix(model, "-"+family) {
-			return tier
-		}
-	}
-	return ""
-}
-
-// pin names the model a client runs for a tier, unless one is named already.
-func (c *Choice) pin(tier, client, model string) {
-	b := c.Tiers[tier]
-	if b.Models[client] != "" {
-		return
-	}
-	b.Models = maps.Clone(b.Models)
-	if b.Models == nil {
-		b.Models = map[string]string{}
-	}
-	b.Models[client] = model
-	if c.Tiers == nil {
-		c.Tiers = map[string]Binding{}
-	}
-	c.Tiers[tier] = b
-}
-
 func knownTier(tier string) error {
 	if !slices.Contains(Tiers, tier) {
 		return fmt.Errorf("unknown tier %q; choose %s", tier, strings.Join(Tiers, ", "))
@@ -296,8 +258,8 @@ func setTier(choice Choice, args []string, cat *Catalog) (Choice, error) {
 		return choice, errors.New(want)
 	}
 	if err := knownTier(tier); err != nil {
-		if knownRole(tier) == nil {
-			return choice, fmt.Errorf("%s is a role; set it with `harness models role set %s`", tier, tier)
+		if r := role(tier); r.Name != "" {
+			return choice, fmt.Errorf("%s is a profile that runs at the %s tier; set that tier with `harness models tier set %s`", tier, r.Tier, r.Tier)
 		}
 		return choice, err
 	}

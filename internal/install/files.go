@@ -62,15 +62,14 @@ func (in *installer) assigned() map[string]agents.Assigned {
 		die("Reading the model choice failed: %v", err)
 	}
 	assigned, all := choice.ForRender(new(models.Catalog))
-	for _, role := range models.AllRoles {
+	for _, role := range models.Roles {
 		r := all[role]
 		switch {
-		case r.Err != nil && r.Source == "reviewer":
 		case errors.Is(r.Err, models.ErrNotListed):
 			in.warnFor("agents", "%s runs at the %s tier on %s, which this machine cannot serve (%v); its agent keeps the client default until `harness models` names a model this machine can run.", role, r.Tier, r.Client, r.Err)
 		case r.Err != nil:
 			in.warnFor("agents", "%v; %s keeps the %s client default.", r.Err, role, r.Client)
-		case r.Note != "" && r.Source != "reviewer":
+		case r.Note != "":
 			in.warnFor("agents", "%s: %s.", role, r.Note)
 		}
 	}

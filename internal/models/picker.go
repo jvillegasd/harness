@@ -22,7 +22,6 @@ var presetNotes = map[string]string{
 
 const (
 	visibleRows    = 15
-	keep           = "keep"
 	newest         = "newest"
 	reset          = "reset"
 	tierDefault    = "tier default"
@@ -35,23 +34,20 @@ const (
 	stepName
 	stepTierClient
 	stepTierModel
-	stepRoleTier
-	stepRoleClient
-	stepRoleEffort
 	stepTierEffort
 	stepTierFallback
 )
 
 type picker struct {
-	step               int
-	cursor             int
-	catalog            *Catalog
-	choice             Choice
-	name, tier, client string
-	sets               [][]string
-	fallbacks          []string
-	done               bool
-	style              ui.Style
+	step         int
+	cursor       int
+	catalog      *Catalog
+	choice       Choice
+	name, client string
+	sets         [][]string
+	fallbacks    []string
+	done         bool
+	style        ui.Style
 	// refused is why the last pick could not be applied; the picker stays on its step.
 	refused string
 	// width is the terminal's, from its size message; 0 until one arrives.
@@ -79,7 +75,7 @@ func (p picker) clients() []string {
 func (p picker) options() []string {
 	switch p.step {
 	case stepName:
-		return slices.Concat(Tiers, AllRoles, []string{"save"})
+		return slices.Concat(Tiers, []string{"save"})
 	case stepTierClient:
 		if _, set := p.applied().Tiers[p.name]; set {
 			return slices.Concat([]string{reset}, p.clients())
@@ -98,27 +94,6 @@ func (p picker) options() []string {
 		}
 		listed, _ := p.catalog.OpenCode()
 		return listed
-	case stepRoleTier:
-		if _, set := p.applied().Roles[p.name]; set {
-			return slices.Concat([]string{reset, keep}, Tiers)
-		}
-		return slices.Concat([]string{keep}, Tiers)
-	case stepRoleClient:
-		// Only clients with a model at the role's tier, since role set refuses the others.
-		out := []string{keep}
-		for _, client := range p.clients() {
-			c := p.pending()
-			ov := c.Roles[p.name]
-			ov.Client = client
-			c.Roles[p.name] = ov
-			if c.Resolve(p.name, Launch{}, p.catalog).Err == nil {
-				out = append(out, client)
-			}
-		}
-		return out
-	case stepRoleEffort:
-		r := p.pending().Resolve(p.name, Launch{}, p.catalog)
-		return p.efforts(r.Client, r.Model)
 	case stepTierEffort:
 		c := p.applied()
 		b, _ := c.binding(p.name)
@@ -165,32 +140,12 @@ func (p picker) efforts(client, model string) []string {
 // applied is the choice with every pending set applied.
 func (p picker) applied() Choice {
 	c := p.choice
-	c.Roles = maps.Clone(p.choice.Roles)
 	c.Tiers = maps.Clone(p.choice.Tiers)
 	for _, set := range p.sets {
 		if next, err := change(c, set, p.catalog); err == nil {
 			c = next
 		}
 	}
-	return c
-}
-
-// pending is the choice with the role being picked set to its tier and client
-// so far, so the effort step lists what that model takes.
-func (p picker) pending() Choice {
-	c := p.applied()
-	c.Roles = maps.Clone(c.Roles)
-	if c.Roles == nil {
-		c.Roles = map[string]Override{}
-	}
-	ov := c.Roles[p.name]
-	if p.tier != "" {
-		ov.Tier = p.tier
-	}
-	if p.client != "" {
-		ov.Client = p.client
-	}
-	c.Roles[p.name] = ov
 	return c
 }
 
@@ -241,9 +196,6 @@ var backSteps = map[int]int{
 	stepName:         stepMenu,
 	stepTierClient:   stepName,
 	stepTierModel:    stepTierClient,
-	stepRoleTier:     stepName,
-	stepRoleClient:   stepRoleTier,
-	stepRoleEffort:   stepRoleClient,
 	stepTierEffort:   stepTierClient,
 	stepTierFallback: stepTierClient,
 }
@@ -263,11 +215,8 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 			p.done = true
 			return p, tea.Quit
 		}
-		p.name, p.tier, p.client = opt, "", ""
-		p.step = stepRoleTier
-		if slices.Contains(Tiers, opt) {
-			p.step = stepTierClient
-		}
+		p.name, p.client = opt, ""
+		p.step = stepTierClient
 	case stepTierClient:
 		if opt == reset {
 			return p.queue(stepTierClient, at, []string{"tier", "reset", p.name})
@@ -279,24 +228,6 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 			set = append(set, "--model", opt)
 		}
 		return p.queue(stepTierModel, at, set)
-	case stepRoleTier:
-		if opt == reset {
-			return p.queue(stepRoleTier, at, []string{"role", "reset", p.name})
-		}
-		// keep clears an earlier pick of this step, such as one made before esc.
-		p.tier = ""
-		if opt != keep {
-			p.tier = opt
-		}
-		p.step = stepRoleClient
-	case stepRoleClient:
-		p.client = ""
-		if opt != keep {
-			p.client = opt
-		}
-		p.step = stepRoleEffort
-	case stepRoleEffort:
-		return p.queue(stepRoleEffort, at, p.roleSets(opt)...)
 	case stepTierEffort:
 		if opt == tierDefault {
 			opt = ""
@@ -313,42 +244,6 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 		}
 	}
 	return p, nil
-}
-
-// roleSets are the changes a role pick makes. Default clears an effort the
-// role was set to, which role set cannot do alone, so it resets the role and
-// sets again what it keeps.
-func (p picker) roleSets(effort string) [][]string {
-	ov := p.applied().Roles[p.name]
-	tier, client := cmp.Or(p.tier, ov.Tier), cmp.Or(p.client, ov.Client)
-	set := []string{"role", "set", p.name}
-	if effort == "" && ov.Effort != "" {
-		var out [][]string
-		out = append(out, []string{"role", "reset", p.name})
-		if tier != "" {
-			set = append(set, "--tier", tier)
-		}
-		if client != "" {
-			set = append(set, "--client", client)
-		}
-		if len(set) > 3 {
-			out = append(out, set)
-		}
-		return out
-	}
-	if p.tier != "" {
-		set = append(set, "--tier", p.tier)
-	}
-	if p.client != "" {
-		set = append(set, "--client", p.client)
-	}
-	if effort != "" {
-		set = append(set, "--effort", effort)
-	}
-	if len(set) == 3 {
-		return nil
-	}
-	return [][]string{set}
 }
 
 // queue applies sets to the pending choice as save will. When one is
@@ -370,13 +265,10 @@ func (p picker) queue(step, cursor int, sets ...[]string) (tea.Model, tea.Cmd) {
 
 // stepTitles say what each step asks for, after the command's name.
 var stepTitles = []string{
-	"choose a preset, or custom to set tiers and roles one by one",
-	"choose a tier or a role to set, or save",
+	"choose a preset, or custom to set tiers one by one",
+	"choose a tier to set, or save",
 	"client to serve %s",
 	"model for %s on %s",
-	"tier for %s",
-	"client for %s, or keep the tier's",
-	"effort for %s",
 	"tier effort for %s",
 	"select fallbacks for %s in order",
 }
@@ -426,7 +318,7 @@ func (p picker) View() tea.View {
 	if p.refused != "" {
 		b.WriteString("\n" + s.Warn(p.refused) + "\n")
 	}
-	if p.step == stepTierClient || p.step == stepRoleClient {
+	if p.step == stepTierClient {
 		if _, err := p.catalog.Codex(); err != nil {
 			b.WriteString("\n" + s.Warn("codex unavailable: "+err.Error()) + "\n")
 		}
@@ -464,58 +356,47 @@ func (p picker) fit(view string) string {
 	return strings.Join(lines, "\n")
 }
 
-// label is how an option reads: a tier in its hue, save accented, an
-// inherited effort as default.
+// label is how an option reads: a tier in its hue, save accented, reset
+// cautioned.
 func (p picker) label(opt string) string {
 	s := p.style
 	switch {
-	case p.step == stepRoleEffort:
-		if opt == "" {
-			return s.Dim("default")
-		}
 	case p.step == stepName && opt == "save":
 		return s.Accent(opt)
 	case opt == reset:
 		return s.Caution(opt)
-	case (p.step == stepName || p.step == stepRoleTier) && slices.Contains(Tiers, opt):
+	case p.step == stepName && slices.Contains(Tiers, opt):
 		return s.Color(ui.Hue(slices.Index(Tiers, opt)), opt)
 	}
 	return opt
 }
 
-// detail is an option's dim note: what a preset does, or what a tier or role
-// runs on now, pending sets included.
+// detail is an option's dim note: what a preset does, or what a tier runs
+// on now, pending sets included.
 func (p picker) detail(opt string) string {
 	s := p.style
 	switch p.step {
 	case stepMenu:
 		note := presetNotes[opt]
 		if opt == "custom" {
-			note = "set tiers and roles one by one"
+			note = "set tiers one by one"
 		}
 		if opt == p.choice.preset() {
 			note += "  " + s.Accent("current")
 		}
 		return s.Dim(note)
-	case stepTierClient, stepRoleTier:
+	case stepTierClient:
 		if opt == reset {
 			c := p.applied()
-			if p.step == stepTierClient {
-				delete(c.Tiers, p.name)
-				b, _ := c.binding(p.name)
-				model, _ := c.Model(p.name, b.Client, p.catalog)
-				return s.Dim("back to preset " + c.preset() + ": " + b.Client + " › " + cmp.Or(model, "unavailable"))
-			}
-			delete(c.Roles, p.name)
-			r := c.Resolve(p.name, Launch{}, p.catalog)
-			return s.Dim("back to its default: " + r.Tier + ", " + r.Client + " › " + cmp.Or(r.Model, "unavailable"))
+			delete(c.Tiers, p.name)
+			b, _ := c.binding(p.name)
+			model, _ := c.Model(p.name, b.Client, p.catalog)
+			return s.Dim("back to preset " + c.preset() + ": " + b.Client + " › " + cmp.Or(model, "unavailable"))
 		}
 	case stepName:
 		c := p.applied()
-		_, tierSet := c.Tiers[opt]
-		_, roleSet := c.Roles[opt]
 		mark := ""
-		if tierSet || roleSet {
+		if _, set := c.Tiers[opt]; set {
 			mark = "  " + s.Accent("set")
 		}
 		switch {
@@ -530,8 +411,6 @@ func (p picker) detail(opt string) string {
 			}
 			return s.Dim(fmt.Sprintf("write %d pending changes", len(p.sets)))
 		}
-		r := c.Resolve(opt, Launch{}, p.catalog)
-		return s.Dim(ui.Pad(r.Tier, 10)+ui.Pad(r.Client, 6)+" › "+cmp.Or(r.Model, "unavailable")) + mark
 	case stepTierModel:
 		if opt == newest {
 			return p.newestDetail()
@@ -540,7 +419,7 @@ func (p picker) detail(opt string) string {
 	return ""
 }
 
-// newestDetail says what a role at the tier runs on once it is served by the
+// newestDetail says what a launch at the tier runs on once it is served by the
 // client's newest model: that model, the fallback when the client lists none
 // for the tier, or that nothing can run.
 func (p picker) newestDetail() string {
