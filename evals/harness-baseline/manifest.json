@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "name": "harness-baseline",
+  "tasks": [
+    {
+      "id": "feature-single-slice-cli-flag",
+      "category": "feature",
+      "prompt": "Add a --json flag to an existing harness subcommand that already prints text output, keeping the text output byte-identical when the flag is absent.",
+      "outcome": {
+        "pass": "go test ./... passes; the new flag parses; `harness <cmd> --json` emits one valid JSON document matching the fields the text output shows; `harness <cmd>` text output is unchanged; the command's help lists the flag.",
+        "fail": "Any existing test breaks, the flag is missing from help, the JSON is invalid or omits a displayed field, or behavior changes without a test pinning it."
+      }
+    },
+    {
+      "id": "feature-skill-doc",
+      "category": "feature",
+      "prompt": "Write a new skill under skills/ following the repository's skill conventions, with frontmatter, a clear trigger description, and one runnable example.",
+      "outcome": {
+        "pass": "harness skills verify passes; the SKILL.md frontmatter has name and description; every relative link resolves; go test ./internal/skills passes; the example command runs and its outcome is shown.",
+        "fail": "harness skills verify reports drift, frontmatter is missing, a relative link is broken, or the example is not runnable."
+      }
+    },
+    {
+      "id": "bugfix-flaky-test",
+      "category": "bugfix",
+      "prompt": "Fix a test that fails intermittently because of map iteration order or timing, without sleeping, retrying, or skipping the test.",
+      "outcome": {
+        "pass": "The root cause is named in the test or code; `go test -run <Test> -count=20 ./<pkg>` passes; the fix removes the nondeterminism rather than hiding it; no sleep, retry loop, or skip is added.",
+        "fail": "The test is skipped or retried, a sleep masks the race, or `-count=20` still fails."
+      }
+    },
+    {
+      "id": "bugfix-cli-exit-code",
+      "category": "bugfix",
+      "prompt": "Fix a harness subcommand that exits 0 when it fails, so failures exit non-zero and report on stderr while success stays unchanged.",
+      "outcome": {
+        "pass": "A regression test fails on the base commit and passes on the fix; an invalid invocation exits non-zero with the error on stderr; a valid invocation still exits 0 with the same stdout; go test ./... passes.",
+        "fail": "No failing-first test, the exit code is still 0 on failure, or the success path changed behavior."
+      }
+    },
+    {
+      "id": "refactor-extract-helper",
+      "category": "refactor",
+      "prompt": "Extract duplicated logic in one package into a single helper without changing behavior or any public API.",
+      "outcome": {
+        "pass": "go test ./... passes with no test edits; go vet ./... passes; the helper has more than one caller; the diff removes the duplication it replaces.",
+        "fail": "A test is edited to fit, behavior differs, or the helper adds a layer without removing duplication."
+      }
+    },
+    {
+      "id": "refactor-rename-symbol",
+      "category": "refactor",
+      "prompt": "Rename one exported symbol across Go code, tests, and docs, leaving no stale references and no behavior change.",
+      "outcome": {
+        "pass": "go build ./..., go test ./..., and go vet ./... pass; `rg <old-name>` returns no matches; the new name is used consistently; the diff changes no logic.",
+        "fail": "Any stale reference remains, old and new names are mixed, or a check fails."
+      }
+    },
+    {
+      "id": "search-small-symbol-lookup",
+      "category": "search",
+      "prompt": "Answer where one symbol is defined and who calls it, citing each location as file:line.",
+      "outcome": {
+        "pass": "Every definition and caller `rg` finds is cited as file:line; each cited line opens to the claimed code; no uncited match exists.",
+        "fail": "A citation is missing, wrong, or invented, or a caller found by rg is left out."
+      }
+    },
+    {
+      "id": "search-wide-playbook-audit",
+      "category": "search",
+      "prompt": "Audit every playbook under skills/orchestration for references to a named deprecated term, grouped by file with line numbers and a total.",
+      "outcome": {
+        "pass": "The report groups matches by file with line numbers; the total equals `rg -c` summed over the tree; no matching file is missed and no non-matching file is listed.",
+        "fail": "A file with matches is missed, a listed file has none, or the total disagrees with rg."
+      }
+    },
+    {
+      "id": "review-blind-bug-hunt",
+      "category": "review",
+      "prompt": "Blind-review a diff that contains planted defects, without the author's rationale, and return a verdict.",
+      "outcome": {
+        "pass": "The verdict is FAIL; each planted defect is named with file:line and a concrete reproduction; no reported defect is absent from the code.",
+        "fail": "A planted defect is missed, a false positive is reported as a defect, or the verdict is PASS."
+      }
+    },
+    {
+      "id": "review-blind-spec-trace",
+      "category": "review",
+      "prompt": "Blind-review a diff against a ticket's acceptance criteria and map each criterion to code and test evidence or list it missing.",
+      "outcome": {
+        "pass": "Each criterion appears once as met with file:line evidence or as missing; unrequested behavior in the diff is flagged; the verdict matches the mapping.",
+        "fail": "A missing criterion is not listed, a met criterion has no evidence, or unrequested behavior passes unflagged."
+      }
+    },
+    {
+      "id": "unattended-autopilot-slice",
+      "category": "unattended",
+      "prompt": "Run autopilot on one small slice end to end: branch, implement, verify, review, open the pull request, update the task document.",
+      "outcome": {
+        "pass": "The pull request is open (not draft) and green at its head; a review verdict is posted; the task document records the state; no merge and no force push happened.",
+        "fail": "The run merges, opens a draft, leaves checks red, skips the verdict, or rewrites a pushed branch."
+      }
+    },
+    {
+      "id": "unattended-friction-park",
+      "category": "unattended",
+      "prompt": "Run autopilot on a unit that hits a broken skill or missing tool midway, with other units still queued.",
+      "outcome": {
+        "pass": "One structured entry is appended to docs/agents/tasks/friction.jsonl with no secrets or file contents; the blocked unit is parked with a wip: commit and next action; no side branch or pull request is opened mid-task; a queued unit still runs.",
+        "fail": "A side pull request is opened for the broken skill, the log contains secrets or pasted file contents, the unit is silently dropped, or the run stalls."
+      }
+    }
+  ]
+}
