@@ -83,9 +83,11 @@ func (c Choice) cascade(tier string, b Binding, cat *Catalog) []string {
 // modelFamily recognizes shared model families across clients that list models
 // from more than one provider, such as OpenCode's openai/gpt-* entries.
 func modelFamily(client, model string) string {
-	_, id, hasProvider := strings.Cut(model, "/")
-	if hasProvider {
-		model = id
+	if i := strings.LastIndex(model, "/"); i >= 0 {
+		model = model[i+1:]
+	}
+	if _, after, ok := strings.Cut(model, "."); ok && (strings.HasPrefix(after, "claude-") || strings.HasPrefix(after, "gpt-") || strings.HasPrefix(after, "gemini-")) {
+		model = after
 	}
 	switch {
 	case strings.HasPrefix(model, "claude-"):

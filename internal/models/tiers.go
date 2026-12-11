@@ -63,7 +63,7 @@ func (c Choice) binding(tier string) (Binding, string) {
 	preset := c.preset()
 	b, set := c.Tiers[tier]
 	source := "preset:" + preset
-	if set {
+	if set && b.Client != "" {
 		source = "set"
 	}
 	if b.Client == "" {
