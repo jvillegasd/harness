@@ -16,7 +16,7 @@ Task: $ARGUMENTS
 1. Restate the human's goal in a line, and the smallest change you expect to meet it. When the evidence rules out the change they asked for, show it and stop.
 2. When the request grants a step-away ("autopilot", "I'm stepping away", "going to bed, keep going"), read [autopilot](playbooks/autopilot.md) now; it frames the run before anything else.
 3. Size the work, then match it to one row of the matcher and read that playbook. A **task** is one pull request (a bug, a ticket, a small change), and matches its kind's row. An **epic** is several slices of one behavior, each its own pull request, and matches the plan row: `epic`, then `build`. Pick the smallest size that fits. Larger work, such as a whole app, matches you-got-this. The rigor scales with the size; the lifecycle (understand, plan, build, verify, review, deliver, address feedback) does not change.
-4. Track the work in the todo list when it is multi-step or spans slices, so the human can follow progress; a simple single-slice task needs only the steps it will actually take, not every playbook sentence copied verbatim. A step you will not take stays in the list as `skip: <reason>`, so the human sees what was left out and why. Finish's `change-map` is never skipped.
+4. Track the work in the todo list when it is multi-step or spans slices, so the human can follow progress; on those tracked checklists, any step you will not take stays in the list as `skip: <reason>`, so the human sees what was left out and why. A simple single-slice task does not need verbatim playbook copying, only the steps it will take (always including Finish's `change-map`). Finish's `change-map` is never skipped.
 5. When the work has a task document (`checkpoint`), record the playbook and step there as `checkpoint` describes, so a compaction resumes the same step.
 
 jvillegasd-mode lasts the conversation. "New task" means match again from step 1, and "stop jvillegasd-mode" ends it.
@@ -111,9 +111,9 @@ Each entry is when it applies, then the rule.
 
 ## Finish
 
-A playbook's Finish step is these, each its own item in the todo list:
+A playbook's Finish step is these (each its own item on a tracked todo list):
 
-1. Run `change-map`, never `skip:`. No size, tier, or kind of change exempts it, a one-line docs fix included; when nothing changed, its empty result is the map. Its `Tiers:` line always goes into the pull request description, because `harness land check` enforces it. In chat, when the map's highest tier (`maxTier` in `harness change-map --json`) is `tests-docs` or `mechanical`, keep the prose to the `Tiers:` line and the merge danger instead of the full must-read/skim/skip walkthrough, unless the human asks for the detailed map.
+1. Run `change-map`, never `skip:`. No size, tier, or kind of change exempts it, a one-line docs fix included; when nothing changed, its empty result is the map. Its `Tiers:` line always goes into the pull request description, because `harness land check` enforces it. In chat, when the map's highest tier (`maxTier` in `harness change-map --json`, or zero `critical`/`behavioral`/`structural` files in the `Tiers:` counts) is `tests-docs` or `mechanical`, keep the prose to the `Tiers:` line and the merge danger instead of the full must-read/skim/skip walkthrough, unless the human asks for the detailed map.
 2. Verify on the surface the user touches (`verify-work`, or the project's `verify-<app>` skill), and run the blind `review` at the level `harness review level` reports, before the pull request is called ready.
 3. Run `open-pr`, unless the human said to keep the work local.
 4. In a full run, land the pull requests as Stack or full describes.
