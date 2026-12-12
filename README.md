@@ -151,6 +151,8 @@ Asking for a review always runs one at your level. [How review works](docs/revie
 
 `/jvillegasd-mode <task>` makes the agent follow a fixed playbook instead of choosing skills on its own. The agent picks the playbook that fits (bug fix, feature, investigation, refactor, perf issue, hillclimb, eval, forensics, design, build something new, fix an existing app, build for mobile, you-got-this for large or unmatched work, or the steps of an existing skill such as `epic`, `build`, or `writing-for-agents`). For multi-step or multi-slice work it tracks every step in its todo list, leaving any omitted step as `skip: <reason>` so you can see what was left out and why; a single-slice task tracks only the steps it takes.
 
+Every UI playbook and UI trigger reads `DESIGN.md` when the repository has one, applies `emil-design-eng` as the craft baseline, and checks `modern-web-guidance` for standard web primitives before adding libraries. New views cover loading, empty, and error states alongside `break-ui`, and layout-shift work uses `fix-layout-shift`.
+
 Every change jvillegasd-mode makes ends with a change summary (`change-map`), which is never skipped, and a review at your level. In chat, when the highest tier in the change map is `tests-docs` or `mechanical`, the agent prints the `Tiers:` line and merge danger instead of a full walkthrough. A plan request writes an epic with sliced tickets and builds it, unless you asked only for the plan. Where a skill would ask you something, the agent picks the simplest safe option and lists it first in its reply. Merging still goes through you or `/land`.
 
 jvillegasd-mode lasts for the whole conversation. Say "new task" to start another playbook, or "stop jvillegasd-mode" to end it. Only you can start it.
