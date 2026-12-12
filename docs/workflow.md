@@ -24,7 +24,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | A fuzzy idea needs decisions, recorded as ADRs and glossary terms | `/grill-with-docs` |
 | A merged pull request needs its lifecycle closed, or you want the agent to merge | `/land` |
 | Old worktrees, branches, review scratch, task documents, and session Docker containers pile up | `/cleanup` |
-| A repository needs its tracker and critical paths configured | `/setup-harness` |
+| A repository needs its setup mode (`tracker`, `local`, or `stealth`), tracker, and critical paths configured | `/setup-harness` |
 | Agents keep repeating the same mistakes in a repository | `/correct` |
 | Agent-facing prose (an AGENTS.md, CLAUDE.md, rules, or skills) has grown, or a prose rule could be a check | `/no-prose` |
 | A diff or files carry narration, dead code in comments, or workaround excuses (`open-pr` also runs it on every PR's diff) | `/no-comments` |
@@ -35,7 +35,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | A state machine needs model checking | `/statechart` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
 | Motion to build, review, audit, interrupt, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/interrupt-ui`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |
-| UI craft, layout shift, mobile web feel, worst-case data, or picking a UI library | `/emil-design-eng`, `/apple-design`, `/mobile-native`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
+| UI craft, layout shift, mobile web feel, modern web APIs, worst-case data, or picking a UI library | `/emil-design-eng`, `/apple-design`, `/mobile-native`, `/modern-web-guidance`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
 | Swift code to write, review, or migrate | `/write-swift` |
 | Documentation needs a technical-writing pass | `technical-writing` |
 | A reply did not land and needs a simpler re-pitch with context | `/wait-what` |
@@ -69,7 +69,7 @@ The verdict drives the app through `verify-<app>`, so create that skill first. `
 
 ## jvillegasd-mode
 
-`/jvillegasd-mode <task>` makes the agent follow a playbook: a fixed list of steps for that kind of task. The agent copies every step into its todo list. A step it decides to skip stays in the list as `skip: <reason>`, so you see what was left out and why.
+`/jvillegasd-mode <task>` makes the agent follow a playbook: a fixed list of steps for that kind of task. For multi-step or multi-slice work, the agent tracks every step in its todo list and leaves any omitted step as `skip: <reason>`, so you see what was left out and why. A simple single-slice task tracks only the steps it takes, always including `change-map`.
 
 The agent picks the playbook from the task:
 
@@ -105,7 +105,7 @@ When a row names a skill, jvillegasd-mode runs that skill's own steps. It adds i
 
 How each kind of task ends:
 
-- **A change** of any size ends with a change summary (`change-map`), which is never skipped, a review at your review level, and `open-pr`, unless you said to keep it local.
+- **A change** of any size ends with a change summary (`change-map`), which is never skipped, a review at your review level, and `open-pr`, unless you said to keep it local. In chat, when the change map's highest tier is `tests-docs` or `mechanical`, the summary stays brief (`Tiers:` line and merge danger) unless you ask for the full walkthrough.
 - **An investigation, a review, or an epic** hand the result back to you.
 - **A design** picks a shape, then continues as a feature or a refactor.
 - **An epic** continues into `build`, unless you asked only for the plan.
@@ -151,14 +151,16 @@ To let work run while you are away, add "autopilot" or "I'm stepping away" and a
 
 Here is what the agent does:
 
-1. **Frames the run.** It states a pass or fail definition of done, or proposes one if you gave none. It records your words in the task document. There is no time limit.
+1. **Frames the run.** It states a pass or fail definition of done, or proposes one if you gave none. It records your words in the task document. There is no time limit beyond any budget you state.
 2. **Works without checking in.** It keeps each change that moves toward the goal and reverts each one that does not.
 3. **Decides for you where it must.** A decision only you could make gets the simplest safe option. Each one is listed at the top of its report, with what to tell it if you want something else.
-4. **Handles getting stuck.** When two fixes that rest on one assumption both fail, it tests the assumption directly. When a piece fails, it retries based on the cause (a smaller scope, the same start, or a different model). After two retries it drops that piece and plans around it.
+4. **Logs friction instead of chasing it.** A broken skill, missing tool, or environment defect is appended to `<git-common-dir>/harness/friction.jsonl` and reported at the end rather than turned into a mid-task side PR. The agent continues with a safe workaround when one exists, or parks that unit and moves on.
+5. **Paces against a time budget.** When you state a time budget or the run spans long phases, the agent tracks elapsed time at phase boundaries, narrows parallel fan-out as the budget runs down, and parks remaining work at the budget without loosening the definition of done.
+6. **Handles getting stuck.** When two fixes that rest on one assumption both fail, it tests the assumption directly. When a piece fails, it retries based on the cause (a smaller scope, the same start, or a different model). After two retries it drops that piece and plans around it.
 
 What it may and may not do:
 
-- **May:** commit, push, and open ready pull requests, including separate PRs for problems it finds along the way.
+- **May:** commit, push, and open ready pull requests, including separate PRs for product problems it finds along the way.
 - **Merge only with full:** it leaves the PRs stacked for you to land. With `full` in the request, it lands its own verified PRs bottom-up through `/land`'s steps, and stops at any hold only you can accept.
 - **Never:** write to the issue tracker or message anyone.
 
@@ -245,9 +247,15 @@ Larger work, such as a whole app, matches the you-got-this playbook. It frames t
 
 ## Optional tracking
 
-Ordinary coding needs no tracker. To set one up for a repository, run `setup-harness`. It writes `docs/agents/harness.json` with the tracker and the critical paths `change-map` reads. The harness installs no labels and no lifecycle workflow: ticket state is the tracker's own open, closed, and blocked-by state, and `build` computes what is ready from merged work.
+Ordinary coding needs no tracker. To configure a repository, run `/setup-harness` (or `harness setup --mode tracker|local|stealth`). It proposes `criticalPaths` from directories in the repository, validates every glob, and writes the config for the mode you pick:
 
-Publishing tickets and other tracker writes need your explicit request; delivery only updates the task's own ticket. When you ask to publish, `harness tickets publish` creates the issues, blockers first, with native dependency links, and is safe to rerun after a failure. After a merge, `/land` confirms the ticket closed and closes a parent once every child merged. The [command-line reference](cli.md#ticket-commands) covers the command.
+- **`tracker`:** commits `docs/agents/harness.json` with `"mode": "tracker"` and a tracker (`github` when detected, or `--tracker <name>`). `harness tickets publish` pushes drafts to GitHub issues.
+- **`local`:** commits `docs/agents/harness.json` with `"mode": "local"` and no tracker. Epics and slices stay under `docs/agents/`, and `harness tickets publish` refuses.
+- **`stealth`:** writes `<git-common-dir>/harness/harness.json` with `"mode": "stealth"` and excludes `/docs/agents/` in `<git-common-dir>/info/exclude`. Nothing lands in the working tree, every linked worktree shares the config, and `harness tickets publish` refuses. Use it on unfamiliar or third-party repositories.
+
+The harness installs no labels and no lifecycle workflow: ticket state is the tracker's own open, closed, and blocked-by state, and `build` computes what is ready from merged work.
+
+Publishing tickets and other tracker writes need your explicit request; delivery only updates the task's own ticket. When you ask to publish in `tracker` mode, `harness tickets publish` creates the issues, blockers first, with native dependency links, and is safe to rerun after a failure. After a merge, `/land` confirms the ticket closed and closes a parent once every child merged. The [command-line reference](cli.md#setup) covers `harness setup` and [ticket commands](cli.md#ticket-commands).
 
 ## When work stops
 

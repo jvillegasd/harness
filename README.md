@@ -2,7 +2,7 @@
 
 # Harness AI
 
-**One shared setup for three coding agents: Claude Code, Codex, and OpenCode.**
+**One shared setup for four coding agents: Claude Code, Codex, OpenCode, and Antigravity.**
 
 [![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jvillegasd/harness.svg)](https://pkg.go.dev/github.com/jvillegasd/harness)
@@ -12,6 +12,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-supported-D97757)](https://www.anthropic.com/claude-code)
 [![Codex](https://img.shields.io/badge/Codex-supported-412991)](https://github.com/openai/codex)
 [![OpenCode](https://img.shields.io/badge/OpenCode-supported-1F2937)](https://opencode.ai)
+[![Antigravity](https://img.shields.io/badge/Antigravity-supported-4285F4)](https://antigravity.google)
 
 [Quick start](#quick-start) · [Workflow guide](docs/workflow.md) · [Review](docs/review.md) · [CLI reference](docs/cli.md) · [Contributing](#contribute-to-the-harness)
 
@@ -19,11 +20,11 @@
 
 ---
 
-The harness installs the same rules, skills, and subagent profiles into all three clients, so every agent works the same way on your machine.
+The harness installs the same rules, skills, and MCP servers into all four clients, and adds subagent profiles, tracked settings, and compaction hooks in Claude Code, Codex, and OpenCode, so every agent works the same way on your machine.
 
 ## Highlights
 
-- **One install, three clients.** `harness install` provisions the floor rules, skills, subagent profiles, MCP servers, and client settings for Claude Code, Codex, and OpenCode, and never overwrites a file you edited.
+- **One install, four clients.** `harness install` provisions the floor rules, skills, and MCP servers for Claude Code, Codex, OpenCode, and Antigravity, plus subagent profiles, tracked settings, and compaction hooks for Claude Code, Codex, and OpenCode, and never overwrites a file you edited.
 - **You stay in control.** Agents work on their own task branches. Finished work on an agent's own task branch is pushed and opened as a ready pull request unless you say to keep it local. Merges, discards, deploys, new tickets, and messages to people wait for you.
 - **Proven review.** Independent reviewers hunt for defects without the author's reasoning, only problems a run proves are reported, and each review posts one `PASS`, `PASS+NOTES`, or `FAIL` verdict on its pull request.
 - **Guarded landing.** `/land` merges only on your request and only when the checks, the review verdict, the run-as-user verdict, and the forge gates allow it, then cleans up branches and worktrees without losing work.
@@ -63,7 +64,7 @@ You need macOS or Linux, zsh or bash, Homebrew, Go 1.26 or newer, and at least o
    go run ./cmd/harness install
    ```
 
-2. Sign in to each client (Claude Code, Codex, OpenCode) yourself. The installer does not log in for you.
+2. Sign in to each client (Claude Code, Codex, OpenCode, Antigravity) yourself. The installer does not log in for you.
 3. Open a client in any repository and ask for what you need.
 
 The installer adds any missing packages and MCP servers, copies the rules, skills, and subagent profiles into each client, sets up the Engram memory server and agent-browser, and adds a few shell aliases. A tool you already have on your `PATH` is left exactly as it is.
@@ -148,9 +149,9 @@ Asking for a review always runs one at your level. [How review works](docs/revie
 
 ## jvillegasd-mode
 
-`/jvillegasd-mode <task>` makes the agent follow a fixed playbook instead of choosing skills on its own. The agent picks the playbook that fits (bug fix, feature, investigation, refactor, perf issue, hillclimb, eval, forensics, design, build something new, fix an existing app, build for mobile, you-got-this for large or unmatched work, or the steps of an existing skill such as `epic`, `build`, or `writing-for-agents`), then copies every step into its todo list. A step it skips stays in the list as `skip: <reason>`, so you can see what was left out and why.
+`/jvillegasd-mode <task>` makes the agent follow a fixed playbook instead of choosing skills on its own. The agent picks the playbook that fits (bug fix, feature, investigation, refactor, perf issue, hillclimb, eval, forensics, design, build something new, fix an existing app, build for mobile, you-got-this for large or unmatched work, or the steps of an existing skill such as `epic`, `build`, or `writing-for-agents`). For multi-step or multi-slice work it tracks every step in its todo list, leaving any omitted step as `skip: <reason>` so you can see what was left out and why; a single-slice task tracks only the steps it takes.
 
-Every change jvillegasd-mode makes ends with a change summary (`change-map`), which is never skipped, and a review at your level. A plan request writes an epic with sliced tickets and builds it, unless you asked only for the plan. Where a skill would ask you something, the agent picks the simplest safe option and lists it first in its reply. Merging still goes through you or `/land`.
+Every change jvillegasd-mode makes ends with a change summary (`change-map`), which is never skipped, and a review at your level. In chat, when the highest tier in the change map is `tests-docs` or `mechanical`, the agent prints the `Tiers:` line and merge danger instead of a full walkthrough. A plan request writes an epic with sliced tickets and builds it, unless you asked only for the plan. Where a skill would ask you something, the agent picks the simplest safe option and lists it first in its reply. Merging still goes through you or `/land`.
 
 jvillegasd-mode lasts for the whole conversation. Say "new task" to start another playbook, or "stop jvillegasd-mode" to end it. Only you can start it.
 
@@ -162,9 +163,9 @@ Add "autopilot" or "I'm stepping away", plus a goal:
 /jvillegasd-mode autopilot: make the export job finish under a minute
 ```
 
-The agent writes down a pass or fail definition of done (or proposes one), then works without checking in until the goal is met, the goal is ruled out, or every approach has hit a dead end. There is no time limit; say stop to end it.
+The agent writes down a pass or fail definition of done (or proposes one), then works without checking in until the goal is met, the goal is ruled out, or every approach has hit a dead end. There is no time limit beyond any budget you state; when given a time budget or spanning long phases, the agent tracks elapsed time and paces parallel fan-out against the budget without loosening the definition of done. Say stop to end it.
 
-On autopilot the agent **may** commit, push, and open pull requests, including separate PRs for problems it finds along the way. It leaves the PRs stacked for you to land, and merges them itself only when you say **full** (`/jvillegasd-mode autopilot full: <goal>`). It **never** writes to the issue tracker or messages anyone. When it hits a decision only you could make, it takes the simplest safe option and lists it at the top of its report, with what to tell it if you want something else. Without a goal, autopilot does not start.
+On autopilot the agent **may** commit, push, and open pull requests, including separate PRs for product problems it finds along the way. Broken skills, missing tools, and environment defects are logged as friction in `<git-common-dir>/harness/friction.jsonl` and reported in the reply rather than turned into mid-task side PRs. It leaves the PRs stacked for you to land, and merges them itself only when you say **full** (`/jvillegasd-mode autopilot full: <goal>`). It **never** writes to the issue tracker or messages anyone. When it hits a decision only you could make, it takes the simplest safe option and lists it at the top of its report, with what to tell it if you want something else. Without a goal, autopilot does not start.
 
 ## Models
 
@@ -219,7 +220,7 @@ Uninstall removes the line only from files that carry the harness marker.
 
 - **A status line for Claude Code.** Codex keeps its own footer.
 - **A light skill listing.** Every local skill except `open-pr` and `address-review` is guarded: you still run it as `/name`, and a skill or playbook that names it reads its `SKILL.md`, but its description stays out of the model's prompt. In Claude Code, the installer also sets `skillOverrides` for the locked third-party skills: `caveman-commit`, `codebase-design`, `domain-modeling`, and `grilling` are listed by name only, because the floor or other skills call them, and the rest are `user-invocable-only`. A value you already set for a skill is kept, and uninstall removes only the entries that still hold the harness's value. Codex and OpenCode still list the locked third-party skills.
-- **A compaction hook in every client.** When a long session is compacted, the hook runs `harness resume`, so the agent gets back the branch, its latest commit, and the next step from the task document. Codex runs the hook only after you trust it once in its `/hooks` screen.
+- **A compaction hook in Claude Code, Codex, and OpenCode.** When a long session is compacted, the hook runs `harness resume`, so the agent gets back the branch, its latest commit, and the next step from the task document. Codex runs the hook only after you trust it once in its `/hooks` screen.
 - **Tracked client settings.** These are reapplied on every install, so some preferences you changed inside a client can be overwritten.
 
 ## Install only part of it
@@ -294,6 +295,7 @@ Many skill steps are `harness` commands rather than written instructions, so the
 
 | Command | What it does | Run by |
 | --- | --- | --- |
+| `harness setup` | Configure a repository in `tracker`, `local`, or `stealth` mode and propose `criticalPaths` | `setup-harness` |
 | `harness change-map` | Sort a branch's changed files into review tiers | `change-map`, `build` |
 | `harness pr status`, `threads` | Whether a PR is ready to merge and its first blocker, then replies to and resolves its review threads | `open-pr`, `address-review` |
 | `harness land check`, `merge`, `sync`, `finish`, `repair` | Whether a PR can land, the merge itself, then the cleanup after it | `/land` |
@@ -312,6 +314,7 @@ The [command-line reference](docs/cli.md) explains each one. `harness <command> 
 | `cmd/harness/`, `internal/` | The `harness` command and its code |
 | `skills/` | The skills, grouped by purpose |
 | `clients/`, `roles/` | Client settings and the `reader` and `worker` profile definitions |
+| `evals/` | Baseline eval manifest and comparator for measuring harness changes |
 | `docs/agents/` | Tracker settings, epics (`epics/`), task documents (`tasks/`), and ticket drafts (`tickets/`) |
 
 Run every check before you hand off a change:

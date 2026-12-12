@@ -21,7 +21,7 @@ Every subagent runs as one of two generic profiles. What it does comes from its 
 | `reader` | Answer from the repository without changing it: cited answers, logs and traces, a blind review | Read and search only |
 | `worker` | Any task that runs commands or edits files inside its brief: analysis, a bulk sweep, an isolated slice | No commits, publishing, tracker writes, merges, worktree removal, or further delegation |
 
-The definitions live in [roles/](../roles/). The installer renders both for Claude Code, Codex, and OpenCode, six agent files in all.
+The definitions live in [roles/](../roles/). The installer renders both for Claude Code, Codex, and OpenCode, six agent files in all. Antigravity does not use rendered agent files; launches routed to Antigravity run through T3 Code with the profile definition included in the brief.
 
 A subagent saying it finished is not proof. The main agent checks its scope, the Git state, and the results itself.
 

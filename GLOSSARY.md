@@ -1,6 +1,6 @@
 # Harness
 
-The shared installation of instructions, skills, and agent profiles that Claude Code, Codex, and OpenCode work under.
+The shared installation of instructions, skills, MCP servers, and agent profiles that Claude Code, Codex, OpenCode, and Antigravity work under.
 
 ## Language
 
@@ -13,7 +13,7 @@ jvillegasd-mode under the human's step-away grant and stated goal: the work runs
 _Avoid_: yolo, unattended mode, full autonomy
 
 **Playbook**:
-An ordered list of steps for one kind of task, copied into the session's todo list when jvillegasd-mode matches it, where a step not taken stays visible with its reason. Either jvillegasd-mode's own or an existing skill's steps, never a second copy of a skill's procedure.
+An ordered list of steps for one kind of task. For multi-step or multi-slice work, jvillegasd-mode tracks every step in the session's todo list, where a step not taken stays visible with its reason; a single-slice task tracks only the steps it takes. Either jvillegasd-mode's own or an existing skill's steps, never a second copy of a skill's procedure.
 _Avoid_: recipe, route, pipeline
 
 **Entry point**:
@@ -63,3 +63,7 @@ _Avoid_: failover list, backup clients
 **Profile**:
 One of the two generic subagent definitions the harness installs in each client: `reader`, which only reads and searches, and `worker`, which runs commands and edits files inside its brief. A profile carries access limits, never task procedure; the brief or a skill carries the task.
 _Avoid_: role, persona, specialist, review lens
+
+**Repository mode**:
+How a repository stores its harness configuration, set with `harness setup`: `tracker` (committed `docs/agents/harness.json` with an issue tracker), `local` (committed `docs/agents/harness.json` with no tracker), or `stealth` (config stored outside the working tree in `<git-common-dir>/harness/harness.json` and `/docs/agents/` excluded in `<git-common-dir>/info/exclude`).
+_Avoid_: setup profile, tracker mode (when referring to all three)
