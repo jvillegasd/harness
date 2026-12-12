@@ -76,7 +76,7 @@ Two notes for older installs:
 | `mcps` | Engram, agent-browser, its browser runtime, and existing client registrations |
 | `skills` | Locked upstream skill bodies and `skills-lock.json` |
 
-The other components carry no tool, so `harness update` refuses them and points you to `harness install`. `--client` limits `clients` and the `mcps` registrations to the named clients. `packages` and `skills` serve every client, so `--client` does not affect them.
+The other components carry no tool, so `harness update` refuses them and points you to `harness install`. `--client` accepts `claude`, `codex`, or `opencode` (not `antigravity`) and limits `clients` and the `mcps` registrations to the named clients. `packages` and `skills` serve every client, so `--client` does not affect them.
 
 ### How the updater upgrades a tool
 
@@ -123,7 +123,7 @@ harness models reset                                   # drop every tier setting
 
 `route <tier>` starts at the tier's client, or the one `--client` names, and walks the tier's fallback cascade until a client can serve the tier. `--exclude` skips clients, such as one that is out of quota, and `--other-family <client>` skips clients whose model is in the same family as that client's, falling back to the same family with a note when no other one can run. `--effort` overrides the tier's effort for this launch; an effort the model does not take is dropped to the client default with a note. With no fallbacks set, the cascade is every other client that lists a model for the tier, in the order Claude, Antigravity, Codex, OpenCode, where OpenCode counts only when a model is named for the tier. The JSON carries `tier`, `client`, `model`, `effort`, `source`, `note`, and `fallbacks`. Agents route before every launch and never change your settings to get around a limit.
 
-Per-role overrides are retired, and so is the `role` subcommand of `harness models`: running it fails and points to `tier` and `route`. A `roles` block an older version saved in `~/.harness/state.json` is ignored when the choice is read and dropped the next time it is saved.
+`harness models` stores a preset and tier bindings in `~/.harness/state.json` and resolves routes from them.
 
 `show` prints two sections. `tier defaults` has one card per tier: what the tier is for, `runs on` with the model that serves it now, and one `with <preset>` line per other preset with the model that preset would serve it with. A Claude alias made for the tier follows its model as `or fable`, whether or not your plan includes it. When a client lists no model for the tier, the card shows what a launch falls back to: the next tier, served by that tier's own client, such as `codex › gpt-6.1-sol at high`. A model that cannot run, such as a pinned one the client no longer lists, is marked `not runnable`. A tier you set with `tier set` keeps its client under every preset. Each card also shows the tier's `effort` and its `fallbacks` in order. `profiles` lists the installed `reader` and `worker` agents under the tier they install at, with the model they run on, as `<client> › <model>`. `tier show` prints the cards alone.
 
@@ -209,7 +209,7 @@ A review's result is one verdict comment on the PR, never a file on your machine
 
 Only the newest verdict from someone with write access to the repository counts. A verdict from anyone else is listed as ignored. A review of work with no PR yet posts nothing; `open-pr` opens the PR first and then runs the review that posts it.
 
-A run-as-user verdict is a second kind of comment with its own marker, posted with `--run` once an agent that did not write the change has driven it as a user would. It names the one commit that was driven and reads `PASS`, `PASS+NOTES`, or `FAIL` the same way. Neither kind counts as the other. `/land merge` holds a `critical` or `behavioral` PR until a run verdict covers its code, or you accept landing without one by name. Later edits to tests or docs keep it, and any other edit makes it stale.
+A run-as-user verdict is a second kind of comment with its own marker, posted with `--run` once an agent that did not write the change has driven it as a user would. It names the one commit that was driven and reads `PASS`, `PASS+NOTES`, or `FAIL` the same way. Neither kind counts as the other. When the repository carries a `verify-<app>` skill, `/land merge` holds a `critical` or `behavioral` PR until a run verdict covers its code, or until you accept landing without one by name. Without a `verify-<app>` skill, `harness land check` reports a note instead of a hold. Later edits to tests or docs keep the verdict, and any other edit makes it stale.
 
 ### Commands the review skills run
 

@@ -49,8 +49,12 @@ What the harness writes into a client and owns, as opposed to the user's own con
 _Avoid_: managed copy, managed files, managed settings, harness config
 
 **Tier**:
-A kind of work a subagent's model is meant for: `heavy` (system design, architecture), `high` (defects, engineering, analysis, review), `standard` (scoped work with tests), or `fast` (classification, bulk reads, boilerplate). Each tier has a client and model, a default effort, and a fallback cascade, set with `harness models tier`.
+A kind of work a subagent's model is meant for: `heavy` (system design, architecture), `high` (defects, engineering, analysis, review), `standard` (scoped work with tests), or `fast` (classification, bulk reads, boilerplate). Each tier has a client and model, a default effort (`medium`, or `low` for `fast`), and a fallback cascade, set with `harness models tier`.
 _Avoid_: model class, role tier, level
+
+**Review level**:
+How much independent review runs on its own and how deep it goes, set with `harness review level`: `off`, `medium` (default), or `high`. Both `medium` and `high` route their reviewer to the `high` model tier; the review level controls automatic triggers, whether effort is forced to `high`, and whether fixes get an optional recheck round.
+_Avoid_: review tier, review mode
 
 **Route**:
 Resolving one launch at a tier to the client, model, and effort it runs on, with `harness models route <tier>`. An agent routes before every launch, and routes again with `--exclude` when a client is out of quota.

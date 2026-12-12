@@ -37,7 +37,7 @@ Components:
   mcps      Engram and agent-browser when missing, and their registration in
             each client; also reconciles settings, which Engram's setup rewrites
   skills    The skills, copied into each client
-  agents    The role agents, rendered for each client
+  agents    The reader and worker agents, rendered for each client
   floor     The floor, as each client's global instructions
   settings  Tracked client settings, compaction hooks, and command rules
   aliases   The yolo aliases and the line that loads them from your login
@@ -88,7 +88,7 @@ registrations) and leave every tool installed.
 Naming packages or mcps removes the tools the harness recorded
 installing, the way it installed them. A tool that was on the machine before
 the harness stays. No uninstall deletes a tool's data (~/.engram,
-~/.agent-browser, ~/.claude, ~/.codex) or ~/.dotfiles-backups. Edited copies
+~/.agent-browser, ~/.claude, ~/.codex, ~/.gemini) or ~/.dotfiles-backups. Edited copies
 stay. ~/.harness, with the harness models and review level choices, goes only
 when nothing recorded remains. Prompts before removing anything.
 
