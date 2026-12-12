@@ -108,9 +108,9 @@ When a row names a skill, jvillegasd-mode runs that skill's own steps. It adds i
 How each kind of task ends:
 
 - **A change** of any size ends with a change summary (`change-map`), which is never skipped, a review at your review level, and `open-pr`, unless you said to keep it local. In chat, when the change map's highest tier is `tests-docs` or `mechanical`, the summary stays brief (`Tiers:` line and merge danger) unless you ask for the full walkthrough.
-- **An investigation, a review, or an epic** hand the result back to you.
+- **An investigation or a review** hands the result back to you.
 - **A design** picks a shape, then continues as a feature or a refactor.
-- **An epic** continues into `build`, unless you asked only for the plan.
+- **An epic** continues into `build`, unless you asked only for the plan, in which case it hands the plan back to you.
 
 Where a skill would ask you something, the agent makes the simplest safe choice, records it, and lists it first in its reply with what to say to switch. It still asks once about a product call no experiment can settle, and keeps working on everything else meanwhile. To think a fuzzy idea through first, use `/grill-with-docs`. A merge always goes to you or `/land`.
 
@@ -132,14 +132,14 @@ stateDiagram-v2
     Matched --> Steps: Steps copied, skips marked
     Steps --> Working
     Working --> Reviewed: Code change
-    Working --> Answered: Investigation, review, or epic
-    Working --> Matched: Design chose a shape
+    Working --> Answered: Investigation, review, or plan-only epic
+    Working --> Matched: Design chose a shape, or epic continues into build
     Reviewed --> Opened: Default, unless you said keep it local
     Reviewed --> Ready: You said keep it local
     Opened --> [*]
     Ready --> [*]
     Answered --> [*]: You start a new task
-    Answered --> Matched: You say go on an epic
+    Answered --> Matched: You ask to build a plan-only epic
     Routed --> [*]
 ```
 

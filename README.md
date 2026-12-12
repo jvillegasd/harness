@@ -142,7 +142,7 @@ harness review level medium    # off, medium (the default), or high
 ```
 
 - **`off`:** no automatic review. Asking for a review runs it at `medium`.
-- **`medium`:** one blind reviewer on another model family, routed to the `high` model tier at its configured effort (default `medium`, raised to `high` effort when a file is `critical`), for every PR beyond docs or tests and for local changes that are `critical` or carry a concrete risk.
+- **`medium`:** one blind reviewer on another model family, routed to the `high` model tier at its configured effort (default `medium`, raised to `high` effort when a file is `critical` or a foreign target's tier is unknown), for every PR beyond docs or tests and for local changes that are `critical` or carry a concrete risk.
 - **`high`:** the same reviewer at `high` effort for every PR or local change at `structural` or above, with an optional recheck of the fixes.
 
 Asking for a review always runs one at your level. [How review works](docs/review.md) walks through a review from start to finish, and each review posts its verdict as one comment on the pull request. The [`harness review` commands](docs/cli.md#review-commands) describe that comment.

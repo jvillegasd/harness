@@ -25,8 +25,8 @@ on its own; an explicit request for a review always runs.
   off     Agents start no review.
   medium  Agents review every pull request above tests-docs, and local work
           only when critical or a named concrete risk, with one blind reader
-          at the high tier's effort (raised to high when a file is critical).
-          The default.
+          at the high tier's effort (raised to high when a file is critical
+          or a foreign target's tier is unknown). The default.
   high    Agents review structural and riskier changes with a blind reader
           at high effort and one optional follow-up round after fixes.
 

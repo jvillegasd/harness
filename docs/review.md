@@ -24,7 +24,7 @@ Three settings share the words `medium` and `high`:
 - **Model tier** (`harness models route high`) chooses which client and model serve the reviewer. Both `medium` and `high` reviews route to the `high` model tier.
 - **Reasoning effort** (`--effort`) controls how hard the model works. The `high` model tier defaults to `medium` effort unless you set another effort on that tier.
 
-The kinds of change (`critical`, `structural`, `tests-docs`, `mechanical`) are the review tiers that `change-map` assigns to each changed file.
+The kinds of change (`mechanical`, `tests-docs`, `structural`, `behavioral`, `critical`) are the five review tiers that `change-map` assigns to each changed file, from lowest to highest.
 
 Asking for a review always runs one at your configured review level, or at `medium` when the level is `off`. The review level never upgrades from `medium` to `high` on its own: the verdict still records `medium` and no recheck round runs. Only the reviewer's effort rises to `high` when a reviewed file is `critical`, or when a foreign target has no `Tiers:` line and its tier is unknown. Under `/jvillegasd-mode`, every playbook that changes code calls review before it hands off, so you do not need to ask. The table decides whether it runs and how deep it goes.
 
@@ -37,7 +37,7 @@ stateDiagram-v2
 
   [*] --> Skipped: Level off, or change too small
   [*] --> Medium: Level medium (or asked while off), non-critical
-  [*] --> MediumCritical: Level medium, critical file or unknown foreign tier
+  [*] --> MediumCritical: Level medium (or asked while off), critical file or unknown foreign tier
   [*] --> High: Level high
   Medium --> Reviewed
   MediumCritical --> Reviewed
@@ -123,7 +123,7 @@ At `medium` and `high`:
 - A `FAIL` verdict holds `/land merge` at any level until a newer verdict replaces it, or until you accept it by name.
 - `/land` after your own merge tells you when no verdict covered it.
 
-A review reads the change. Running it as a user is a separate check with its own verdict comment, which `/land merge` also requires for a change you can observe; [the workflow guide](workflow.md) covers it.
+A review reads the change. Running it as a user is a separate check with its own verdict comment, which `/land merge` also requires for a `critical` or `behavioral` change when the repository has a `verify-<app>` skill. Without a `verify-<app>` skill, `harness land check` reports a note instead of a hold. [The workflow guide](workflow.md) covers it.
 
 Review pushes the reviewed head when delivery applies, but never merges.
 
