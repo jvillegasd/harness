@@ -2,7 +2,7 @@
 
 **You own the app's motion and layout stability.** An app that works but whose motion feels off or whose content jumps gets its existing motion corrected, what is unnecessary removed, layout shifts fixed, and what is missing added, following Emil Kowalski's Fix an Existing App workflow (https://aiforui.dev/existing-app). Scope it to the whole app, or to the area the human names. Each step runs the named skill's steps.
 
-Read `DESIGN.md` when the repository has one, and hold UI polish details to `emil-design-eng`.
+Read `DESIGN.md` when the repository has one, and hold UI polish details to `emil-design-eng`. When the task is layout-shift-only and motion is not in scope, `skip:` steps 1 to 4 and 6 to 8 and run steps 5, 9, and 10.
 
 1. Remove what does not belong with `remove-animations`: motion on keyboard-initiated actions, repetitive interactions, and decoration. Keep its list of what stayed and why.
 2. Plan fixes for what stays with `improve-animations`: survey the scope and rank the findings. Choose which become plans, highest-ranked first, recording each skipped finding with its reason, then run each plan with `improve-animations`' execute step.
