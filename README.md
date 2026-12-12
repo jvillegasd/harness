@@ -141,9 +141,9 @@ You choose how much review happens on its own:
 harness review level medium    # off, medium (the default), or high
 ```
 
-- **`off`:** no automatic review.
-- **`medium`:** one blind reviewer on another model family for every PR beyond docs or tests, and for local changes with a concrete risk.
-- **`high`:** the same reviewer at high effort, for structural changes too, with an optional recheck of the fixes.
+- **`off`:** no automatic review. Asking for a review runs it at `medium`.
+- **`medium`:** one blind reviewer on another model family, routed to the `high` model tier at its configured effort (default `medium`, raised to `high` effort when a file is `critical`), for every PR beyond docs or tests and for local changes that are `critical` or carry a concrete risk.
+- **`high`:** the same reviewer at `high` effort for every PR or local change at `structural` or above, with an optional recheck of the fixes.
 
 Asking for a review always runs one at your level. [How review works](docs/review.md) walks through a review from start to finish, and each review posts its verdict as one comment on the pull request. The [`harness review` commands](docs/cli.md#review-commands) describe that comment.
 
@@ -197,7 +197,7 @@ harness models route high --other-family claude       # the same, on another mod
 harness models route high --exclude codex             # skip a client that is out of quota
 ```
 
-On Claude, the recommended models for `heavy` are Fable and Opus. It defaults to Opus because Fable is not on every plan; when yours includes Fable, map heavy to it with the `tier set heavy` line above. OpenCode has no tier names, so it serves a tier only with a model you name: `harness models tier set fast --client opencode --model <provider/model>`. `harness models show` and `harness models tier show` draw a card per tier with the model that serves it now and the model each other preset would serve it with, so you can see what `tier preset` changes before you run it. The harness installs two generic agent profiles in each client: `reader`, which only reads and searches, and `worker`, which may run commands and edit files inside its brief. They carry the models of the `fast` and `standard` tiers. Each command that saves a choice, and the picker, applies it to the agents of every client that already has them, so the clients pick it up without a reinstall; `harness install agents` renders them for a client that has none yet. A launch routed to the client you are in runs as a normal subagent. A launch routed to another client runs through T3 Code. The [delegation guide](docs/subagents.md) explains the profiles and routing.
+On Claude, the recommended models for `heavy` are Fable and Opus. It defaults to Opus because Fable is not on every plan; when yours includes Fable, map heavy to it with the `tier set heavy` line above. OpenCode has no tier names, so it serves a tier only with a model you name: `harness models tier set fast --client opencode --model <provider/model>`. `harness models show` and `harness models tier show` draw a card per tier with the model that serves it now and the model each other preset would serve it with, so you can see what `tier preset` changes before you run it. The harness installs two generic agent profiles in Claude Code, Codex, and OpenCode: `reader`, which only reads and searches, and `worker`, which may run commands and edit files inside its brief. They carry the models of the `fast` and `standard` tiers. Each command that saves a choice, and the picker, applies it to the agents of every client that already has them, so the clients pick it up without a reinstall; `harness install agents` renders them for a client that has none yet. A launch routed to the client you are in runs as a normal subagent when its model matches the installed profile. A launch routed to another client, model, or effort runs through T3 Code. The [delegation guide](docs/subagents.md) explains the profiles and routing.
 
 ## Shell aliases
 

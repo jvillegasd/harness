@@ -37,7 +37,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | Motion to build, review, audit, interrupt, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/interrupt-ui`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |
 | UI craft, layout shift, mobile web feel, modern web APIs, worst-case data, or picking a UI library | `/emil-design-eng`, `/apple-design`, `/mobile-native`, `/modern-web-guidance`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
 | Swift code to write, review, or migrate | `/write-swift` |
-| Documentation needs a technical-writing pass | `technical-writing` |
+| Documentation needs a technical-writing pass | `/technical-writing` |
 | A reply did not land and needs a simpler re-pitch with context | `/wait-what` |
 | You want to learn a topic over several sessions, in a directory kept for that course | `/teach <topic>` |
 
@@ -89,7 +89,7 @@ The agent picks the playbook from the task:
 | A drawer, sheet, swipe, or web app that should feel native on a phone | Build for mobile playbook (Emil Kowalski's workflow) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | `writing-for-agents`, then the repository's checks |
 | A prototype, spike, or mock-up | `proto`'s steps |
-| A plan before anything is built, or tickets from a brief, findings, or a request | `epic`'s steps |
+| A plan before anything is built, or tickets from a brief, findings, or a request | `epic`'s steps, then `build`'s, unless you asked only for the plan |
 | A settled epic or set of slices to build | `build`'s steps |
 | Review a diff, a branch, or a PR | `review`'s steps |
 | Feedback or red checks on an open PR | `address-review`'s steps |
@@ -134,10 +134,10 @@ stateDiagram-v2
     Working --> Reviewed: Code change
     Working --> Answered: Investigation, review, or epic
     Working --> Matched: Design chose a shape
-    Reviewed --> Ready
-    Reviewed --> Opened: You already asked for a PR
+    Reviewed --> Opened: Default, unless you said keep it local
+    Reviewed --> Ready: You said keep it local
     Opened --> [*]
-    Ready --> [*]: Publish it, or keep it local
+    Ready --> [*]
     Answered --> [*]: You start a new task
     Answered --> Matched: You say go on an epic
     Routed --> [*]
@@ -213,7 +213,7 @@ The agent brings important decisions back to you. Small choices that are easy to
 ### Before the agent hands off
 
 - It runs the repository's checks and explains what changed, what to review, and any gaps.
-- If the project has a verify skill (made with `/create-verification-skill`), a separate agent that never saw the code drives the changed features the way a user would. It returns PASS, PASS+NOTES, or FAIL, and the agent posts that as a run-as-user verdict comment on the PR. For a bugfix, it shows the bug on the old code and its absence on the new code. A PR whose change you can observe (`critical` or `behavioral`) needs one that covers its current code: `/land merge` refuses without it until you accept that by name, which is every time in a project that has no verify skill yet.
+- If the project has a `verify-<app>` skill (made with `/create-verification-skill`), a separate agent that never saw the code drives the changed features the way a user would. It returns `PASS`, `PASS+NOTES`, or `FAIL`, and the agent posts that as a run-as-user verdict comment on the PR. For a bugfix, it shows the bug on the old code and its absence on the new code. When a repository has a `verify-<app>` skill, a PR whose change you can observe (`critical` or `behavioral`) needs a current run-as-user verdict: `/land merge` refuses without it until you accept that hold by name. When a repository has no `verify-<app>` skill yet, `harness land check` reports a note instead of holding the merge.
 - [Review](review.md) runs according to your `harness review level`. At `medium` and `high`, a PR beyond docs or tests needs a review of its current changes. The readiness report shows whether it has one, and `/land merge` refuses to merge without it.
 
 A PR ends with a readiness report: required checks, whether it can merge, the review verdict and whether it covers the head, and the run-as-user verdict. The agent builds it from [`harness pr status`](cli.md#pr-commands), which you can run yourself on any PR. The review's result and the run-as-user result are each their own verdict comment on the PR, never part of the PR body.
@@ -222,8 +222,8 @@ A PR ends with a readiness report: required checks, whether it can merge, the re
 
 The [diagram in the README](../README.md#what-the-agent-does-on-its-own-and-what-waits-for-you) shows the whole path. Each stage means:
 
-- **Ready locally:** the local work and its checks are done. You do not have to publish it.
-- **Preparing PR:** you asked to publish. The agent finishes the local checks and any review before it publishes.
+- **Ready locally:** the local work and its checks are done. The agent stops here only when you asked to keep the work local.
+- **Preparing PR:** the default path after local checks pass. The agent finishes any applicable review and opens the PR.
 - **PR open:** remote checks and feedback may need more changes on the same branch. Changed code needs fresh checks and any applicable review.
 - **Ready to merge:** required checks and review pass, and the readiness report says so. You merge, or run `/land merge` to have the agent recheck the gates and merge.
 - **Needs your input:** an important decision, or a required check or reviewer that cannot run, blocks progress. Once you resolve it, work returns to the stage that was blocked. A failed check the agent can fix is not a blocker. It stays in the normal work loop.
@@ -243,7 +243,7 @@ For long or unattended work, the agent keeps the requirements, decisions, eviden
 - Workers each take one slice, in their own worktrees.
 - The main agent checks and commits each worker's result on its slice's branch, then verifies, maps, and reviews each branch on its own, from the bottom of the stack up.
 
-`/jvillegasd-mode` on a settled epic starts `build` for you. An epic without slices is first cut into them, as local drafts that [`harness tickets check`](cli.md#ticket-commands) validates. `build` picks the next slices with `harness tickets frontier`: those whose blockers are all done. Publishing still needs your request, and merging still needs `/land`, one pull request at a time; after a parent merges, `/land` repairs the pull requests stacked on it. Pull requests open on their own once the work is verified, unless you said to keep it local.
+`/jvillegasd-mode` on a settled epic starts `build` for you. An epic without slices is first cut into them, as local drafts that [`harness tickets check`](cli.md#ticket-commands) validates. `build` picks the next slices with `harness tickets frontier`: those whose blockers are all done. Pull requests open on their own once the work is verified, unless you said to keep it local. Merging goes through you or `/land`, one pull request at a time; after a parent merges, `/land` repairs the pull requests stacked on it.
 
 Larger work, such as a whole app, matches the you-got-this playbook. It frames the work, and when the work splits into slices that can be settled now, it runs `epic` and then `build`.
 

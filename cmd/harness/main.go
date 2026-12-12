@@ -32,7 +32,7 @@ Commands:
   skills     Manage the reviewed third-party skill locks
   statusline Print the Claude Code status line for the payload on stdin
   resume     Print the task context a client restores after compaction
-  models     Configure model tiers, resolve routes, and manage role overrides
+  models     Configure model tiers and resolve routes
   setup      Configure this repository in tracker, local, or stealth mode
   change-map Classify this branch's changed files into review tiers
   review     Post review verdicts and keep review scratch
