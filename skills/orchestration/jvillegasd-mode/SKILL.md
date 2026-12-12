@@ -35,7 +35,7 @@ jvillegasd-mode lasts the conversation. "New task" means match again from step 1
 | A runtime symptom or a captured profile to diagnose, with no fix requested | [forensics](playbooks/forensics.md) |
 | A shape or interface to choose, with no precedent | [design](playbooks/design.md) |
 | A new piece of UI (a menu, a component, a screen) to take from idea, or from a finished design export, to ship, or one new animation on UI that exists | [build something new](playbooks/build-something-new.md) |
-| An existing app's motion feels off, or a motion pass over an app or an area | [fix an existing app](playbooks/existing-app.md) |
+| An existing app's motion feels off, a motion pass over an app or an area, or content jumps on load or after interaction | [fix an existing app](playbooks/existing-app.md) |
 | A touch interaction (a drawer, a sheet, a swipeable card) or a web app that should feel native on a phone | [build for mobile](playbooks/build-for-mobile.md) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | Make the change with `writing-for-agents`, run the repository's checks, then Finish |
 | A prototype, spike, or mock-up | `proto`'s steps |
@@ -49,7 +49,7 @@ jvillegasd-mode lasts the conversation. "New task" means match again from step 1
 | Resume or pick up earlier work | `checkpoint`'s Resume, then continue the playbook and step it recorded, or match what is left |
 | Large, multi-part, or none of the above | [you-got-this](playbooks/you-got-this.md) |
 
-A bug that is a slowdown with a number, and a one-off speedup, are perf issue, while a target reached over many measured attempts is hillclimb. A single ticket or a plain request to change behavior matches its kind's row (bug fix, feature, refactor), whose playbook runs `build` on one slice. New behavior that needs several pull requests is an epic, not the feature row. New UI and motion match build something new, a motion pass matches fix an existing app, and a touch interaction matches build for mobile, rather than feature; a UI shape still undecided matches design first, and dropped frames with a number to move match perf issue. When the task fits two rows, take the narrower one, and you-got-this only when no narrower row covers it.
+A bug that is a slowdown with a number, and a one-off speedup, are perf issue, while a target reached over many measured attempts is hillclimb. A single ticket or a plain request to change behavior matches its kind's row (bug fix, feature, refactor), whose playbook runs `build` on one slice. New behavior that needs several pull requests is an epic, not the feature row. New UI and motion match build something new, a motion or layout-shift pass matches fix an existing app, and a touch interaction matches build for mobile, rather than feature; a UI shape still undecided matches design first, and dropped frames with a number to move match perf issue. When the task fits two rows, take the narrower one, and you-got-this only when no narrower row covers it.
 
 A row that names a skill runs that skill's steps as the playbook: they go into the todo list like any playbook's, and jvillegasd-mode adds only its triggers and reply. `epic` and `build` are guarded so the model never starts them on its own; the human's `/jvillegasd-mode` request is what starts them, and it covers an epic continuing into `build`.
 
@@ -75,7 +75,7 @@ These hold at every step of every playbook.
 - **A step that verifies** passes only on the surface it names. Inconclusive, or green or measured on another surface, is not a pass.
 - **A subagent to launch** (`reader` or `worker`, at the tier its work fits): launch it through `delegation`, routed with `harness models route <tier> --json` (add `--other-family` or `--exclude` as the brief needs), and name the client, model, and effort in the reply (`principle-launch-on-the-assigned-model`).
 - **Bulk that would crowd the context** (a broad search, a long log, transcript, trace, or profile, a sweep of mechanical edits): route it to a `reader` or `worker` through `delegation`, routed the same way, and keep only its reduced result, so this session stays on planning, review, and verification (`principle-guard-the-context-window`).
-- **UI or motion inside any playbook** (a feature or design step that builds UI or animates something): use Emil Kowalski's skills, building motion with `animate` or `gestures`, making it interruptible with `interrupt-ui`, and passing `review-animations` before Finish, as [build something new](playbooks/build-something-new.md)'s steps 4 to 7 do.
+- **UI or motion inside any playbook** (a feature or design step that builds UI or animates something): read `DESIGN.md` when the repository has one, apply `emil-design-eng` as the craft baseline, check `modern-web-guidance` on web targets for standard HTML, CSS, and client JS patterns, build motion with `animate` or `gestures`, make it interruptible with `interrupt-ui`, and pass `review-animations` before Finish, as [build something new](playbooks/build-something-new.md)'s preamble and steps 2 and 4 to 7 do.
 - **A principle applies** (the index below): apply its rule. Read the principle's `SKILL.md` only when you need more than the rule, and name in the reply each principle that changed a decision.
 
 ### Principles
