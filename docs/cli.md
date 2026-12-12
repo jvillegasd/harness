@@ -21,7 +21,7 @@ The two kinds:
 - **A tool** is a program on your machine.
 - **Managed config** is what the harness writes into a client. The harness records it in `~/.harness/state.json` so it can tell its own files from your edits.
 
-To limit a run to some clients, add `--client claude`, `--client codex`, `--client opencode`, or `--client antigravity`. You can repeat the flag.
+To limit a run to some clients, add `--client claude`, `--client codex`, `--client opencode`, or `--client antigravity`. You can repeat the flag. Antigravity is detected via `agy` on `PATH` and receives `floor` (`~/.gemini/config/GEMINI.md`), `skills` (`~/.gemini/config/skills/`), and `mcps` (`~/.gemini/config/mcp_config.json`); `agents`, `settings`, and `aliases` target Claude Code, Codex, and OpenCode.
 
 ## Install and uninstall
 
@@ -50,7 +50,7 @@ A choice of components or clients applies to that run only. A later `harness ins
 - **Naming `packages` or `mcps`, or passing `--all`**, also removes those components' tools. It removes only the tools the harness recorded installing, and uses the same method that installed them.
 - **A tool you had before the harness stays**, and the summary names it.
 - **A shared tool** (node, gh, uv, Engram, agent-browser) stays while any client still has harness config.
-- **No uninstall deletes a tool's data** (`~/.engram`, `~/.agent-browser`, `~/.claude`, `~/.codex`) or `~/.dotfiles-backups`.
+- **No uninstall deletes a tool's data** (`~/.engram`, `~/.agent-browser`, `~/.claude`, `~/.codex`, `~/.gemini`) or `~/.dotfiles-backups`.
 
 ### When the harness removes itself
 
@@ -138,6 +138,26 @@ Each line is labeled with where it comes from:
 
 A line with no label comes from the preset. `--json` carries each tier's `effort`, `fallbacks`, `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a launch routed to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
 
+## Setup
+
+`harness setup` configures a repository's mode, tracker, and `criticalPaths`. The `setup-harness` skill runs it instead of hand-writing configuration.
+
+```sh
+harness setup                             # tracker when a GitHub remote exists, otherwise local (or preserves the current mode)
+harness setup --mode tracker              # commit docs/agents/harness.json with tracker "github"
+harness setup --mode tracker --tracker linear  # commit docs/agents/harness.json with another tracker
+harness setup --mode local                # commit docs/agents/harness.json with no tracker
+harness setup --mode stealth              # store config in <git-common-dir>/harness/harness.json and exclude /docs/agents/
+```
+
+| Mode | Config path | Tracker publishing | Working-tree footprint |
+| --- | --- | --- | --- |
+| `tracker` | `docs/agents/harness.json` | Enabled for `github` (`harness tickets publish`) | Committed config file |
+| `local` | `docs/agents/harness.json` | Refused; epics and slices stay local | Committed config file |
+| `stealth` | `<git-common-dir>/harness/harness.json` | Refused; epics and slices stay local | None; `/docs/agents/` is added to `<git-common-dir>/info/exclude` and every linked worktree shares the config |
+
+Existing JSON keys are preserved. `criticalPaths` keeps its entries and merges globs proposed from directories present in the repository (`auth`, `payments`, `migrations`, `infra`, `terraform`, `k8s`, `schemas`, `schema`, `security`, `secrets`). Every glob is validated before anything is written. When `docs/agents/harness.json` already exists on disk, it takes precedence over a stealth config and `harness setup --mode stealth` prints a note saying so.
+
 ## Change map
 
 `harness change-map` sorts the files a branch changed into review tiers. The `change-map` skill and `build` run it, and the review level reads its tiers to decide whether a review starts.
@@ -145,20 +165,20 @@ A line with no label comes from the preset. `--json` carries each tier's `effort
 ```sh
 harness change-map                  # changes since the merge base with origin/HEAD, or main
 harness change-map --base HEAD~3    # changes since another ref
-harness change-map --json           # one JSON object with the files and a total per tier
+harness change-map --json           # one JSON object with mode, maxTier, per-file added/deleted line counts, and tier totals
 ```
 
-It covers committed, staged, unstaged, deleted, and untracked files. Each line prints the tier, the path, and the reason. A file gets the tier of the first rule it matches, in this order:
+It covers committed, staged, unstaged, deleted, and untracked files. It reads `criticalPaths` from `docs/agents/harness.json` when committed, otherwise from the stealth config in `<git-common-dir>/harness/harness.json`. Each line prints the tier, the path, and the reason. A file gets the tier of the first rule it matches, in this order:
 
 | Rule | Tier |
 | --- | --- |
-| A glob in `criticalPaths` in `docs/agents/harness.json` | `critical` |
-| A built-in critical path: `docs/agents/harness.json`, `skills-lock.json`, `.github/workflows/**`, `**/migrations/**`, `**/*.sql`, `**/Dockerfile`, or `**/*.tf` | `critical` |
+| A glob in `criticalPaths` in the repository config | `critical` |
+| A built-in critical path: `docs/agents/harness.json`, `skills-lock.json`, `.github/workflows/**`, `**/migrations/**`, `**/*.sql`, `**/Dockerfile`, `**/Dockerfile.*`, `**/docker-compose*.yml`, `**/*.prisma`, `**/.gitlab-ci.yml`, `**/helm/**`, `**/k8s/**`, `**/CODEOWNERS`, `**/auth/**`, `**/security/**`, or `**/*.tf` | `critical` |
 | A file of a locked skill whose body does not match its lock hash | `structural` |
 | A file of a locked skill whose body matches its lock hash | `mechanical` |
-| A lockfile such as `go.sum`, or a generated file such as `*.pb.go` | `mechanical` |
-| An agent instruction: `SKILL.md`, `AGENTS.md`, `CLAUDE.md`, or Markdown under `skills/` or `roles/` | `structural` |
-| A file in a test directory, a test file such as `*_test.go`, anything under `docs/`, or another Markdown or text file | `tests-docs` |
+| A lockfile (`go.sum`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `Cargo.lock`, `poetry.lock`, `uv.lock`, `Gemfile.lock`, `composer.lock`) or a generated file (`*.pb.go`, `*_gen.go`, `*.gen.*`, `*_generated.*`) | `mechanical` |
+| An agent instruction: `SKILL.md`, `AGENTS.md`, `CLAUDE.md`, or Markdown/text under `skills/`, `roles/`, `.claude/rules/`, or `.agents/` | `structural` |
+| A file in a test directory (`test`, `tests`, `__tests__`, `testdata`), a test file (`*_test.go`, `*.test.*`, `*.spec.*`, `test_*.py`, `*_test.py`, `*_spec.rb`, `*Test.java`, `*Test.kt`, `*Tests.swift`), anything under `docs/`, or another Markdown or text file | `tests-docs` |
 | Any other file | `structural` |
 
 The command never assigns `behavioral`. The agent that reads the map raises a file's tier where the code warrants it, such as a `structural` file that changes observable behavior to `behavioral`, and never lowers one.
@@ -234,7 +254,7 @@ harness worktree retire --branch feat/x            # delete a landed branch that
 | `locked` | You locked it with `git worktree lock` |
 | `missing` | Its directory is gone. `git worktree prune` clears it |
 
-`retire` refuses, and changes nothing, in every state but `safe`. Each refusal names the flag that answers it: `--allow-ignored` once you have checked the ignored files are build output, `--save-patch <file>` to keep uncommitted work as a patch, or `--keep-branch` to leave the branch. It never removes the main worktree.
+`retire` refuses, and changes nothing, in every state but `safe`. Each refusal names the flag that answers it: `--allow-ignored` once you have checked the ignored files are build output, `--save-patch <file>` to keep uncommitted work as a patch, or `--keep-branch` to leave the branch. In `stealth` mode, ignored harness artifacts under `docs/agents/` do not block retirement and need no `--allow-ignored`; any ignored path outside `docs/agents/` still holds the worktree. It never removes the main worktree.
 
 A branch has landed when it is an ancestor of the default branch, or when merging it would change nothing, which is how a squash merge reads. If the default branch later rewrote the same lines, the branch reads as `unlanded` even though its PR merged. Pass `--into <ref>` to compare against another ref. `audit --forge` reads each branch's PR through `gh`: an open PR marks its row held, and for an `unlanded` branch whose PR merged it fetches that PR's head and prints it under `INTO`, so `retire --into <that head>` can prove the branch holds nothing the merged PR lacked. Otherwise neither command fetches, so run `git fetch --prune` first.
 
@@ -345,7 +365,7 @@ harness tickets publish my-feature
 
 - **`check`** prints each problem as `path:line: message`: a missing or empty section, a reused number, a blocker that is not in the feature, or a cycle. A draft needs a title and five sections: What to build, Acceptance criteria, Seam, Blocked by, and Out of scope.
 - **`frontier`** is how `build` picks the next tickets. A ticket is done when `--done` names it or its draft says `Status: done`, and ready once every ticket blocking it is done.
-- **`publish`** creates GitHub issues, blockers first, with native dependency links. It records each issue in its draft as it goes, so a rerun after a failure creates no duplicates, and removes a draft once its issue reads back correctly. It refuses a repository whose tracker is not GitHub. It writes to GitHub, so agents run it only when you ask to publish. `--dry-run` shows every issue and link and writes nothing.
+- **`publish`** creates GitHub issues, blockers first, with native dependency links. It records each issue in its draft as it goes, so a rerun after a failure creates no duplicates, and removes a draft once its issue reads back correctly. It reads the effective repository config (committed first, then stealth) and refuses, before any write, a repository in `local` or `stealth` mode or one whose tracker is not `github`. It writes to GitHub, so agents run it only when you ask to publish. `--dry-run` shows every issue and link and writes nothing.
 
 ## Hook commands
 

@@ -72,6 +72,7 @@ A few more details:
 - Your own files next to the harness's (for example, a private skill with its own name) are never touched.
 - If a folder the harness manages is a symlink, the installer moves the symlink aside before it installs.
 - Tracked client settings are reapplied on every install, so some preferences you changed inside a client can be overwritten.
+- For Antigravity (detected via `agy` on `PATH`), the installer manages `~/.gemini/config/GEMINI.md` (`floor`), `~/.gemini/config/skills/` (`skills`), and `~/.gemini/config/mcp_config.json` (`mcps`). Subagent profiles, tracked permission rules, and compaction hooks apply to Claude Code, Codex, and OpenCode.
 
 ### Backups
 
@@ -94,7 +95,7 @@ OpenCode applies the last rule that matches, which is why the harness's rules go
 
 The `external_directory` rules are the exception. OpenCode v2 allows every path outside the project by default, so the harness makes it ask, and allows the skill directories and OpenCode's own output and temporary directories. These defaults go before your rules, so any path rule of yours wins, and your rules keep their order. Once `external_directory` has a `*` rule, or `permission` has a `*` of `ask` or `deny`, an install adds nothing there, so your later edits stay. The harness records the rules it added in `~/.harness/state.json`, and uninstall removes only those, and only while you have not changed them.
 
-Codex rules can only cover commands. In Codex, the agent keeps secrets unread because its instructions say so, not because a rule blocks it.
+Codex rules can only cover commands. In Codex and Antigravity, the agent keeps secrets unread because its instructions say so, not because a rule blocks it.
 
 ## Uninstall
 
