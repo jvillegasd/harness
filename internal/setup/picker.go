@@ -24,26 +24,31 @@ const (
 )
 
 type picker struct {
-	step    int
-	cursor  int
-	ctx     repoContext
-	mode    string
-	tracker string
-	plan    plan
-	done    bool
-	refused string
-	style   ui.Style
-	width   int
+	step        int
+	cursor      int
+	ctx         repoContext
+	trackerFlag string
+	mode        string
+	tracker     string
+	plan        plan
+	done        bool
+	refused     string
+	style       ui.Style
+	width       int
 }
 
-func newPicker(ctx repoContext) picker {
+func newPicker(ctx repoContext, trackerFlag string) picker {
 	def := ctx.defaultMode()
+	if trackerFlag != "" {
+		def = "tracker"
+	}
 	cursor := max(slices.Index(modes, def), 0)
 	return picker{
-		step:   stepMode,
-		cursor: cursor,
-		ctx:    ctx,
-		style:  ui.Plain,
+		step:        stepMode,
+		cursor:      cursor,
+		ctx:         ctx,
+		trackerFlag: trackerFlag,
+		style:       ui.Plain,
 	}
 }
 
@@ -141,7 +146,11 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 	case stepMode:
 		p.mode = opt
 		if opt == "tracker" {
-			p.tracker = p.ctx.defaultTracker()
+			if p.trackerFlag != "" {
+				p.tracker = p.trackerFlag
+			} else {
+				p.tracker = p.ctx.defaultTracker()
+			}
 			p.step = stepTracker
 			return p, nil
 		}
@@ -155,7 +164,26 @@ func (p picker) pick(opt string) (tea.Model, tea.Cmd) {
 		p.step = stepConfirm
 		p.cursor = 0
 	case stepConfirm:
-		p.done = opt == optApply
+		if opt == optApply {
+			changed, err := planChanged(p.plan)
+			if err != nil {
+				p.refused = err.Error()
+				return p, nil
+			}
+			if changed {
+				pl, err := preparePlan(p.ctx, p.mode, p.tracker)
+				if err != nil {
+					p.refused = err.Error()
+					return p, nil
+				}
+				p.plan = pl
+				p.refused = "config changed on disk; review the updated plan and apply again"
+				return p, nil
+			}
+			p.done = true
+			return p, tea.Quit
+		}
+		p.done = false
 		return p, tea.Quit
 	}
 	return p, nil
@@ -233,6 +261,9 @@ func (p picker) View() tea.View {
 		}
 		if p.plan.mode == "stealth" && p.ctx.hasCommitted {
 			b.WriteString("\n" + s.Warn(fmt.Sprintf("%s still takes precedence over the stealth config; remove it to switch", changemap.ConfigPath)) + "\n")
+		}
+		if p.refused != "" {
+			b.WriteString("\n" + s.Warn(p.refused) + "\n")
 		}
 		b.WriteString("\n")
 		confirmDetails := map[string]string{

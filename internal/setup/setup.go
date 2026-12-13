@@ -63,9 +63,10 @@ var skipDirs = []string{
 	".venv", "venv", "__pycache__", ".next", ".cache", "testdata",
 }
 
-var isInteractive = func(stdout io.Writer) bool {
-	f, ok := stdout.(*os.File)
-	return ok && term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(f.Fd())
+var isInteractive = func(stdin io.Reader, stdout io.Writer) bool {
+	inFile, okIn := stdin.(*os.File)
+	outFile, okOut := stdout.(*os.File)
+	return okIn && okOut && term.IsTerminal(inFile.Fd()) && term.IsTerminal(outFile.Fd())
 }
 
 type repoContext struct {
@@ -125,12 +126,33 @@ func (c repoContext) defaultTracker() string {
 }
 
 type plan struct {
-	root    string
-	mode    string
-	tracker string
-	target  string
-	paths   []string
-	body    []byte
+	root       string
+	mode       string
+	tracker    string
+	target     string
+	paths      []string
+	body       []byte
+	baseExists bool
+	baseRaw    []byte
+}
+
+func readRawFile(path string) (bool, []byte, error) {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil, nil
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	return true, raw, nil
+}
+
+func planChanged(pl plan) (bool, error) {
+	exists, raw, err := readRawFile(pl.target)
+	if err != nil {
+		return false, err
+	}
+	return exists != pl.baseExists || !bytes.Equal(raw, pl.baseRaw), nil
 }
 
 func preparePlan(ctx repoContext, mode, tracker string) (plan, error) {
@@ -146,7 +168,11 @@ func preparePlan(ctx repoContext, mode, tracker string) (plan, error) {
 		}
 	}
 
-	doc, err := readDoc(target)
+	baseExists, baseRaw, err := readRawFile(target)
+	if err != nil {
+		return plan{}, err
+	}
+	doc, err := decodeDoc(target, baseExists, baseRaw)
 	if err != nil {
 		return plan{}, err
 	}
@@ -189,12 +215,14 @@ func preparePlan(ctx repoContext, mode, tracker string) (plan, error) {
 	}
 	body = append(body, '\n')
 	return plan{
-		root:    ctx.root,
-		mode:    mode,
-		tracker: tracker,
-		target:  target,
-		paths:   paths,
-		body:    body,
+		root:       ctx.root,
+		mode:       mode,
+		tracker:    tracker,
+		target:     target,
+		paths:      paths,
+		body:       body,
+		baseExists: baseExists,
+		baseRaw:    baseRaw,
 	}, nil
 }
 
@@ -224,6 +252,10 @@ func printSummary(stdout io.Writer, ctx repoContext, pl plan) {
 }
 
 func Command(args []string, stdout, stderr io.Writer) int {
+	return runCommand(args, os.Stdin, stdout, stderr)
+}
+
+func runCommand(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
 	mode := flags.String("mode", "", "")
 	tracker := flags.String("tracker", "", "")
@@ -257,10 +289,10 @@ func Command(args []string, stdout, stderr io.Writer) int {
 
 	ctx := probeRepo(root)
 	var pl plan
-	if *mode == "" && *tracker == "" && isInteractive(stdout) {
-		p := newPicker(ctx)
+	if *mode == "" && isInteractive(stdin, stdout) {
+		p := newPicker(ctx, *tracker)
 		p.style = ui.For(stdout)
-		final, err := tea.NewProgram(p, tea.WithOutput(stdout), tea.WithInput(os.Stdin)).Run()
+		final, err := tea.NewProgram(p, tea.WithOutput(stdout), tea.WithInput(stdin)).Run()
 		if err != nil {
 			fmt.Fprintf(stderr, "harness setup: %v\n", err)
 			return 1
@@ -307,13 +339,9 @@ func setString(doc map[string]json.RawMessage, key, value string) {
 	doc[key] = raw
 }
 
-func readDoc(path string) (map[string]json.RawMessage, error) {
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
+func decodeDoc(path string, exists bool, raw []byte) (map[string]json.RawMessage, error) {
+	if !exists {
 		return map[string]json.RawMessage{}, nil
-	}
-	if err != nil {
-		return nil, err
 	}
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &doc); err != nil {

@@ -1,6 +1,8 @@
 package setup
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,7 +72,7 @@ func TestPickerDefaultsToRecommendedModeAndAppliesLocal(t *testing.T) {
 	mkdir(t, root, "internal", "auth")
 
 	ctx := probeRepo(root)
-	p := newPicker(ctx)
+	p := newPicker(ctx, "")
 	if got := p.options()[p.cursor]; got != "local" {
 		t.Fatalf("default cursor = %q, want local when no GitHub remote exists", got)
 	}
@@ -101,7 +103,7 @@ func TestPickerDefaultsToRecommendedModeAndAppliesLocal(t *testing.T) {
 func TestPickerTrackerStepAcceptsCustomNameIncludingQAndAllowsBack(t *testing.T) {
 	root := initGitRepo(t)
 	ctx := probeRepo(root)
-	p := newPicker(ctx)
+	p := newPicker(ctx, "")
 
 	p = choose(t, p, "tracker")
 	if p.step != stepTracker {
@@ -140,7 +142,7 @@ func TestPickerTrackerStepAcceptsCustomNameIncludingQAndAllowsBack(t *testing.T)
 func TestPickerStealthModeAndCancelWriteNothing(t *testing.T) {
 	root := initGitRepo(t)
 	ctx := probeRepo(root)
-	p := newPicker(ctx)
+	p := newPicker(ctx, "")
 
 	p = choose(t, p, "stealth")
 	if p.step != stepConfirm {
@@ -155,15 +157,15 @@ func TestPickerStealthModeAndCancelWriteNothing(t *testing.T) {
 	}
 
 	// Esc on stepMode or q quits without writing.
-	p2 := drive(t, newPicker(ctx), keyQ)
+	p2 := drive(t, newPicker(ctx, ""), keyQ)
 	if p2.done {
 		t.Fatal("q on stepMode marked picker done")
 	}
-	p3 := drive(t, newPicker(ctx), keyEsc)
+	p3 := drive(t, newPicker(ctx, ""), keyEsc)
 	if p3.done {
 		t.Fatal("esc on stepMode marked picker done")
 	}
-	p4 := drive(t, newPicker(ctx), keyCtrlC)
+	p4 := drive(t, newPicker(ctx, ""), keyCtrlC)
 	if p4.done {
 		t.Fatal("ctrl+c marked picker done")
 	}
@@ -175,7 +177,7 @@ func TestPickerPreFillsGitHubTrackerWhenGitHubRemoteExists(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git remote add: %v\n%s", err, out)
 	}
-	p := newPicker(probeRepo(root))
+	p := newPicker(probeRepo(root), "")
 	if got := p.options()[p.cursor]; got != "tracker" {
 		t.Fatalf("default cursor = %q, want tracker when GitHub remote exists", got)
 	}
@@ -198,7 +200,7 @@ func TestPickerRefusesInvalidExistingGlobAndWarnsStealthPrecedence(t *testing.T)
 		t.Fatal(err)
 	}
 
-	p := newPicker(probeRepo(root))
+	p := newPicker(probeRepo(root), "")
 	p = choose(t, p, "local")
 	if p.step != stepMode || !strings.Contains(p.refused, "/absolute") {
 		t.Fatalf("invalid glob should stay on stepMode with refusal, got step=%d refused=%q", p.step, p.refused)
@@ -211,5 +213,78 @@ func TestPickerRefusesInvalidExistingGlobAndWarnsStealthPrecedence(t *testing.T)
 	}
 	if view := p.View().Content; !strings.Contains(view, "still takes precedence") {
 		t.Errorf("stealth confirm view missing precedence warning:\n%s", view)
+	}
+}
+
+func TestPickerReloadsPlanWhenTargetChangesBeforeApply(t *testing.T) {
+	root := initGitRepo(t)
+	cfgPath := filepath.Join(root, "docs", "agents", "harness.json")
+	mkdir(t, root, "docs", "agents")
+	if err := os.WriteFile(cfgPath, []byte(`{"version": 1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := choose(t, newPicker(probeRepo(root), ""), "local")
+	if p.step != stepConfirm {
+		t.Fatalf("step = %d, want stepConfirm", p.step)
+	}
+
+	// Simulate a concurrent edit adding a new key while paused on confirm.
+	if err := os.WriteFile(cfgPath, []byte(`{"version": 1, "labels": {"blocked": "blocked"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p = choose(t, p, optApply)
+	if p.done || p.step != stepConfirm || !strings.Contains(p.refused, "changed on disk") {
+		t.Fatalf("first apply after disk change should reload plan and stay on stepConfirm, got done=%v step=%d refused=%q", p.done, p.step, p.refused)
+	}
+	if !strings.Contains(string(p.plan.body), `"labels"`) {
+		t.Fatalf("reloaded plan dropped concurrent key:\n%s", p.plan.body)
+	}
+
+	p = choose(t, p, optApply)
+	if !p.done {
+		t.Fatal("second apply after reload should finish")
+	}
+}
+
+func TestRunCommandInteractiveDispatch(t *testing.T) {
+	prevInteractive := isInteractive
+	isInteractive = func(io.Reader, io.Writer) bool { return true }
+	t.Cleanup(func() { isInteractive = prevInteractive })
+
+	// Case 1: quit writes nothing.
+	root1 := initGitRepo(t)
+	t.Chdir(root1)
+	var out1, err1 bytes.Buffer
+	code := runCommand(nil, strings.NewReader("q"), &out1, &err1)
+	if code != 0 || !strings.Contains(out1.String(), "nothing written") {
+		t.Fatalf("interactive quit exited %d stdout=%q stderr=%q", code, out1.String(), err1.String())
+	}
+	if _, err := os.Stat(filepath.Join(root1, "docs", "agents", "harness.json")); err == nil {
+		t.Fatal("interactive quit wrote config file")
+	}
+
+	// Case 2: --tracker linear without --mode still opens interactive picker and pre-fills linear.
+	root2 := initGitRepo(t)
+	t.Chdir(root2)
+	var out2, err2 bytes.Buffer
+	code = runCommand([]string{"--tracker", "linear"}, strings.NewReader("q"), &out2, &err2)
+	if code != 0 || !strings.Contains(out2.String(), "nothing written") {
+		t.Fatalf("interactive --tracker quit exited %d stdout=%q stderr=%q", code, out2.String(), err2.String())
+	}
+	if _, err := os.Stat(filepath.Join(root2, "docs", "agents", "harness.json")); err == nil {
+		t.Fatal("--tracker without --mode bypassed interactive picker")
+	}
+
+	// Pressing enter (mode=tracker preselected), enter (tracker=linear prefilled), enter (apply).
+	var out3, err3 bytes.Buffer
+	code = runCommand([]string{"--tracker", "linear"}, strings.NewReader("\r\r\r"), &out3, &err3)
+	if code != 0 || !strings.Contains(out3.String(), "mode tracker") || !strings.Contains(out3.String(), "tracker: linear") {
+		t.Fatalf("interactive --tracker apply exited %d stdout=%q stderr=%q", code, out3.String(), err3.String())
+	}
+	raw, err := os.ReadFile(filepath.Join(root2, "docs", "agents", "harness.json"))
+	if err != nil || !strings.Contains(string(raw), `"tracker": "linear"`) {
+		t.Fatalf("config after interactive --tracker apply: err=%v body=%s", err, raw)
 	}
 }
