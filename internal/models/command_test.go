@@ -456,16 +456,19 @@ func TestShowPrintsCompactFooterWithoutRepeatingTiers(t *testing.T) {
 			t.Errorf("show printed %q %d times, want 1:\n%s", pill, got, out)
 		}
 	}
-	for _, want := range []string{
-		"reader",
-		"fast",
-		"claude › haiku",
-		"worker",
-		"standard",
-		"codex  › gpt-6.1-terra",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("show footer missing %q:\n%s", want, out)
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(lines) < 3 || lines[len(lines)-3] != "" {
+		t.Fatalf("expected blank separator before the two footer rows:\n%s", out)
+	}
+	readerRow, workerRow := lines[len(lines)-2], lines[len(lines)-1]
+	for _, want := range []string{"reader", "fast", "claude › haiku", "effort default"} {
+		if !strings.Contains(readerRow, want) {
+			t.Errorf("reader footer row %q missing %q", readerRow, want)
+		}
+	}
+	for _, want := range []string{"worker", "standard", "codex  › gpt-6.1-terra", "effort default"} {
+		if !strings.Contains(workerRow, want) {
+			t.Errorf("worker footer row %q missing %q", workerRow, want)
 		}
 	}
 }
