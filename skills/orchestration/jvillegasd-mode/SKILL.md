@@ -57,7 +57,8 @@ A row that names a skill runs that skill's steps as the playbook: they go into t
 
 These replace every skill's asks and stops while the mode runs.
 
-- **Each iteration** makes the smallest change the evidence justifies, verifies it, commits it when it advanced, and reverts it when it did not.
+- **Each iteration** makes the smallest change the evidence justifies, verifies it with the targeted checks of the area it touched, commits it when it advanced, and reverts it when it did not.
+- **A slow check** (the full suite, a formal model's mutation or deep runs, `/maintain-formal-verification-skill`, the run-as-user verdict) never runs per commit: it runs when its input changed, or once per pull request on the final head, as `verify-work` describes. A standing request to repeat one after every change is read that way, and the reply says so.
 - **A decision a skill would ask the human about** (a test seam, a default, a naming or scope call) gets the simplest safe choice. Record it as an `agent` decision with the alternative it beat (a row in the task document's `## Decisions` table when there is one, otherwise in the reply), list it first in the reply with "tell me X to switch", and keep going (`principle-never-block-on-the-human`). Settle a question a run can answer with `proto` instead of choosing.
 - **A product or preference call no run can settle** is asked once, batched, with your recommendation, while the work that does not depend on it continues. Under autopilot it takes the default like any other decision.
 - **Discoveries that support the goal** are yours: a broken skill, a related bug, a flaky check, a tooling failure. Fix each in its own pull request, then return to the goal. A problem that does not block the goal becomes a follow-up in the reply. Under autopilot, a broken skill or tooling failure is friction: log it and continue or park, never a mid-task side PR.
@@ -114,7 +115,7 @@ Each entry is when it applies, then the rule.
 A playbook's Finish step is these (each its own item on a tracked todo list):
 
 1. Run `change-map`, never `skip:`. No size, tier, or kind of change exempts it, a one-line docs fix included; when nothing changed, its empty result is the map. Its `Tiers:` line always goes into the pull request description, because `harness land check` enforces it. In chat, when the map's highest tier (`maxTier` in `harness change-map --json`, or zero `critical`/`behavioral`/`structural` files in the `Tiers:` counts) is `tests-docs` or `mechanical`, keep the prose to the `Tiers:` line and the merge danger instead of the full must-read/skim/skip walkthrough, unless the human asks for the detailed map.
-2. Verify on the surface the user touches (`verify-work`, or the project's `verify-<app>` skill), and run the blind `review` at the level `harness review level` reports, before the pull request is called ready.
+2. Verify on the surface the user touches (`verify-work`, or the project's `verify-<app>` skill), and run the blind `review` at the level `harness review level` reports, before the pull request is called ready. The slow checks run here once, on the final head: the full suite, the formal mutation and deep runs, then the run-as-user verdict last, once the app code is final.
 3. Run `open-pr`, unless the human said to keep the work local.
 4. In a full run, land the pull requests as Stack or full describes.
 

@@ -31,7 +31,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | The project needs a scripted way to drive the real app | `/create-verification-skill` |
 | A project's verify skill or its feature map may have drifted | `/maintain-verification-skill` |
 | Code needs a lasting formal check of a model or proof | `/create-formal-verification-skill` |
-| A formal check may be out of date after merges or refactors | `/maintain-formal-verification-skill` |
+| A formal check may be out of date after merges, refactors, or edits that skipped it (not after every change; `verify-work` says what each change reruns) | `/maintain-formal-verification-skill` |
 | A state machine needs model checking | `/statechart` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
 | Motion to build, review, audit, interrupt, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/interrupt-ui`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |

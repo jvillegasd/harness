@@ -18,7 +18,7 @@ A pass is only worth what it covers. Binding each result to a revision, and nami
 ## Steps
 
 1. Compare the requested behavior with the actual diff, including owned untracked files. Identify the meaningful failure behavior and the affected seams.
-2. Resolve commands from project instructions, task runners, or the toolchain. Run cheap targeted checks first, then the repository-required ones. Use existing tests, and add regression coverage where it can fail for the right reason. TDD applies only when the task or project asks for it.
+2. Resolve commands from project instructions, task runners, or the toolchain. Per commit, run the cheap targeted checks of the touched area. Run the full suite and the other slow repository-required checks once per pull request, on the head about to be called ready; a later fix reruns its targeted checks, and the forge's required checks cover the new head. Use existing tests, and add regression coverage where it can fail for the right reason. TDD applies only when the task or project asks for it.
 3. Bind results to the commit. Commit owned work first where the floor lets you; only work that stays uncommitted needs a content identity covering tracked and untracked inputs. Record each command with its outcome: pass, fail, skipped, unavailable, or stale. A later edit makes the affected evidence stale, and HEAD equality alone does not identify a dirty tree.
 4. Fix owned failures and rerun the affected checks. When failures repeat without progress, stop and report as the floor's Working rules describe. When the work is delivered as a pull request, also run the forge's required checks; for work kept local, stop after the local ones.
 
@@ -36,9 +36,19 @@ When a claim carries the safety of a change, say how far it is proven. Take each
 
 Only steps 4 and 5 count as verified. A small script that imports the shipped library and calls the exact function in question usually reaches step 4 cheaply. The verdict below reaches step 5.
 
+## Formal verification
+
+A formal verification skill from `/create-formal-verification-skill` checks only its model, so its runs follow what changed and each one stays cheap to rerun:
+
+- **Code under the model changed, and the model still describes it.** Read the diff against the skill's coverage table, update the table's references in a sync commit when they moved, and run no checker: it reads the same model and returns the same result.
+- **The model text changed.** Run its normal check. A changed mutation row runs only that mutation.
+- **The mutation and deep runs** (`--breaks`, `--deep`, or the skill's equivalents) run once per pull request, on the head about to be called ready, never per commit.
+- **`/maintain-formal-verification-skill`** runs after merges, refactors, or edits that skipped the verify skill, never as a per-commit step. A standing request to maintain after every change is met by the fidelity read above.
+- **A run past a few minutes.** When the model grows with each slice, split it into smaller configs per concern, each checking its properties over only the state they need, so a relevant run stays in minutes. Apply this when creating or maintaining one with those skills.
+
 ## Verdict
 
-Before a pull request opens or its head changes, and at `build`'s integration, get an independent run-as-user verdict when `change-map` lists `critical` or `behavioral` items and the project has a `verify-<app>` skill from `/create-verification-skill`. Without one, report the verdict as unavailable and name `/create-verification-skill`; `harness land check` then notes the gap without holding the pull request, and holds only once the pull request's head carries a `verify-<app>` skill. The author's own drive of the app is a check, not a verdict.
+Once per pull request, on the head whose app code is final, before it is called ready, and at `build`'s integration, get an independent run-as-user verdict when `change-map` lists `critical` or `behavioral` items and the project has a `verify-<app>` skill from `/create-verification-skill`. Without one, report the verdict as unavailable and name `/create-verification-skill`; `harness land check` then notes the gap without holding the pull request, and holds only once the pull request's head carries a `verify-<app>` skill. The author's own drive of the app is a check, not a verdict.
 
 1. **Scope.** Pick the files under `verify-<app>/features/` that the `critical` and `behavioral` items touch. Each such item that no feature covers is a gap: name it, and suggest the feature map update `/maintain-verification-skill` would make.
 2. **Revisions.** A feature change is driven at the head. A bugfix is driven at the base and then the head: its reproduction must fail on the base for the reported reason and pass on the head.
@@ -51,7 +61,7 @@ Before a pull request opens or its head changes, and at `build`'s integration, g
    gaps: <unmapped items> | none
    ```
    FAIL means a driven feature missed its proving end state, or a bugfix reproduction did not fail on the base and pass on the head. PASS+NOTES means every driven feature passed and something stayed open: a gap, or a feature that could not be driven, each named. PASS means every selected feature passed with no gaps.
-5. **Use.** The verdict is bound to its head. A later commit makes it stale unless it changes only tests or documentation. Fix a FAIL and run a fresh verdict; never overrule one. Report it as one line: `Verdict: <verdict> at <sha>`, with the gaps. Once a pull request holds that head, write the runner's report to a file and post it with `harness review verdict <pr> --run --result <verdict> --sha <head> --notes <file>`, because `harness land check` holds a `critical` or `behavioral` pull request until a run verdict covers its head. Post the runner's verdict only, since your own drive of the app is a check.
+5. **Use.** The verdict is bound to its head. A later commit makes it stale unless it changes only tests, documentation, or files under the project's skill directories (`.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.pi/skills/`), such as a formal model, which `harness land check` keeps it across. So run it last, once the app code is final. Fix a FAIL and run a fresh verdict; never overrule one. Report it as one line: `Verdict: <verdict> at <sha>`, with the gaps. Once a pull request holds that head, write the runner's report to a file and post it with `harness review verdict <pr> --run --result <verdict> --sha <head> --notes <file>`, because `harness land check` holds a `critical` or `behavioral` pull request until a run verdict covers its head. Post the runner's verdict only, since your own drive of the app is a check.
 
 ## Output
 
