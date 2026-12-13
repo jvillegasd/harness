@@ -509,7 +509,7 @@ func (e Env) review(root string, p pull, c *Check, baseRef string) error {
 	r.Tier = string(tier)
 	r.Required = level != "off" && tier.Rank() > changemap.TestsDocs.Rank()
 
-	covers := func(sha string) (status string, changed []string, err error) {
+	covers := func(sha string, keepsSkills bool) (status string, changed []string, err error) {
 		if _, err := run.Git(root, "rev-parse", "--verify", "--quiet", sha+"^{commit}"); err != nil {
 			return "stale", nil, nil
 		}
@@ -518,16 +518,20 @@ func (e Env) review(root string, p pull, c *Check, baseRef string) error {
 		}
 		status = "current"
 		for _, f := range changed {
-			if changemap.Classify(f, cfg).Tier != changemap.TestsDocs {
+			switch {
+			case keepsSkills && projectSkill(f):
+				status = "skills"
+			case changemap.Classify(f, cfg).Tier != changemap.TestsDocs:
 				return "stale", changed, nil
+			case status == "current":
+				status = "tests-docs"
 			}
-			status = "tests-docs"
 		}
 		return status, changed, nil
 	}
 	partial := false
 	if r.Source != "none" {
-		if r.Status, r.Changed, err = covers(r.SHA); err != nil {
+		if r.Status, r.Changed, err = covers(r.SHA, false); err != nil {
 			return err
 		}
 
@@ -563,7 +567,7 @@ func (e Env) review(root string, p pull, c *Check, baseRef string) error {
 		note("no run-as-user verdict: the repository has no verify-<app> skill to drive the change; run /create-verification-skill to add one")
 	}
 	if rv.Source != "none" {
-		if rv.Status, rv.Changed, err = covers(rv.SHA); err != nil {
+		if rv.Status, rv.Changed, err = covers(rv.SHA, true); err != nil {
 			return err
 		}
 	}
@@ -583,8 +587,19 @@ func (e Env) review(root string, p pull, c *Check, baseRef string) error {
 	return nil
 }
 
+var projectSkillDirs = []string{".claude/skills", ".agents/skills", ".cursor/skills", ".pi/skills"}
+
+func projectSkill(file string) bool {
+	for _, dir := range projectSkillDirs {
+		if strings.HasPrefix(file, dir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 func verifySkill(root, head string) (string, error) {
-	for _, skills := range []string{".claude/skills", ".agents/skills", ".cursor/skills", ".pi/skills"} {
+	for _, skills := range projectSkillDirs {
 		dir, kind, err := resolveTree(root, head, skills)
 		if err != nil || kind != "tree" {
 			if err != nil {

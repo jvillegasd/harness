@@ -175,8 +175,11 @@ run.sha read like the review's, from the newest run verdict by someone with
 admin, maintain, or write permission; a review verdict never counts as one.
 run.status compares the driven commit's patch with the head's the same way,
 except that tests-docs keeps the verdict, since those files leave the driven
-behavior as it was. A required run verdict that is missing or stale is a
-hold, and so is a FAIL one until a newer run replaces it.
+behavior as it was, and so does skills: only test, documentation, or project
+skill files (under .claude/skills, .agents/skills, .cursor/skills, or
+.pi/skills, such as a formal model) differ. A required run verdict that is
+missing or stale is a hold, and so is a FAIL one until a newer run replaces
+it.
 `
 
 func Command(args []string, stdout, stderr io.Writer) int {

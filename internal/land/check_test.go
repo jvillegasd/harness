@@ -607,14 +607,25 @@ func TestRunVerdict(t *testing.T) {
 	}
 	holds(t, c, "Read their hunks")
 
+	f.commit(map[string]string{".claude/skills/verify-model/Model.tla": "---- MODULE Model ----\n"})
+	f.push(p)
+	c = f.one(1)
+	if r := c.RunVerdict; r.Status != "skills" || strings.Join(r.Changed, ",") != ".claude/skills/verify-model/Model.tla,b_test.go" {
+		t.Fatalf("a later formal model edit got run %+v", r)
+	}
+	if r := c.Review; r.Status != "stale" {
+		t.Fatalf("a later formal model edit kept the review %+v", r)
+	}
+	holds(t, c, "review verdict of")
+
 	f.commit(map[string]string{"b.go": "package b\n\nvar B = 1\n"})
 	f.push(p)
 	f.verdict(1, "PASS", p.HeadRefOid, "me")
 	c = f.one(1)
-	if r := c.RunVerdict; r.Status != "stale" || strings.Join(r.Changed, ",") != "b.go,b_test.go" {
+	if r := c.RunVerdict; r.Status != "stale" || strings.Join(r.Changed, ",") != ".claude/skills/verify-model/Model.tla,b.go,b_test.go" {
 		t.Fatalf("a later code edit got run %+v", r)
 	}
-	holds(t, c, "run-as-user verdict of "+driven[:12]+" is stale: b.go, b_test.go")
+	holds(t, c, "run-as-user verdict of "+driven[:12]+" is stale: .claude/skills/verify-model/Model.tla, b.go, b_test.go")
 
 	f.runVerdict(1, "FAIL", p.HeadRefOid, "me")
 	holds(t, f.one(1), "latest run-as-user verdict, of "+p.HeadRefOid[:12]+", is FAIL")
