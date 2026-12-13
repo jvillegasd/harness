@@ -16,10 +16,14 @@ import (
 	"sort"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/term"
+
 	"github.com/jvillegasd/harness/internal/changemap"
 	"github.com/jvillegasd/harness/internal/cli"
 	"github.com/jvillegasd/harness/internal/resume"
 	"github.com/jvillegasd/harness/internal/run"
+	"github.com/jvillegasd/harness/internal/ui"
 )
 
 const usage = `Usage: harness setup [--mode tracker|local|stealth] [--tracker <name>]
@@ -32,8 +36,10 @@ Configure this repository for the harness and print what was written.
                       <git-common-dir>/harness/harness.json, shared by every
                       linked worktree, and exclude /docs/agents/ in
                       <git-common-dir>/info/exclude
-             Without it, tracker is chosen when the repository has a GitHub
-             remote and local otherwise.
+             Without it in a terminal, setup runs interactively. In a
+             non-interactive shell, it keeps the existing mode, or picks
+             tracker when the repository has a GitHub remote and local
+             otherwise.
   --tracker  Tracker name for tracker mode (default: github when detected)
 
 Existing JSON keys are preserved. criticalPaths keeps its entries and gains
@@ -55,6 +61,166 @@ var criticalDirNames = []string{
 var skipDirs = []string{
 	".git", "node_modules", "vendor", "dist", "build", "target",
 	".venv", "venv", "__pycache__", ".next", ".cache", "testdata",
+}
+
+var isInteractive = func(stdout io.Writer) bool {
+	f, ok := stdout.(*os.File)
+	return ok && term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(f.Fd())
+}
+
+type repoContext struct {
+	root            string
+	github          bool
+	existingMode    string
+	existingSource  changemap.Source
+	existingTracker string
+	hasCommitted    bool
+}
+
+func probeRepo(root string) repoContext {
+	remote, _ := run.Git(root, "remote", "-v")
+	ctx := repoContext{
+		root:   root,
+		github: strings.Contains(remote, "github.com"),
+	}
+	if existing, source, err := changemap.LoadRepoConfig(root); err == nil {
+		ctx.existingMode = existing.Mode
+		ctx.existingSource = source
+		ctx.existingTracker = existing.Tracker
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(changemap.ConfigPath))); err == nil {
+		ctx.hasCommitted = true
+	}
+	return ctx
+}
+
+func (c repoContext) currentMode() string {
+	if c.existingMode != "" {
+		return c.existingMode
+	}
+	if c.existingSource == changemap.SourceStealth {
+		return "stealth"
+	}
+	return ""
+}
+
+func (c repoContext) defaultMode() string {
+	if cur := c.currentMode(); cur != "" {
+		return cur
+	}
+	if c.github {
+		return "tracker"
+	}
+	return "local"
+}
+
+func (c repoContext) defaultTracker() string {
+	if c.existingTracker != "" {
+		return c.existingTracker
+	}
+	if c.github {
+		return "github"
+	}
+	return ""
+}
+
+type plan struct {
+	root    string
+	mode    string
+	tracker string
+	target  string
+	paths   []string
+	body    []byte
+}
+
+func preparePlan(ctx repoContext, mode, tracker string) (plan, error) {
+	if mode != "tracker" {
+		tracker = ""
+	}
+	target := filepath.Join(ctx.root, filepath.FromSlash(changemap.ConfigPath))
+	if mode == "stealth" {
+		var err error
+		target, err = changemap.StealthPath(ctx.root)
+		if err != nil {
+			return plan{}, err
+		}
+	}
+
+	doc, err := readDoc(target)
+	if err != nil {
+		return plan{}, err
+	}
+	if mode == "tracker" && tracker == "" {
+		var existingTracker string
+		if raw, ok := doc["tracker"]; ok {
+			_ = json.Unmarshal(raw, &existingTracker)
+		}
+		if existingTracker != "" {
+			tracker = existingTracker
+		} else if ctx.github {
+			tracker = "github"
+		} else {
+			return plan{}, errors.New("no GitHub remote to detect a tracker from; pass --tracker <name>")
+		}
+	}
+	paths, err := mergeCriticalPaths(doc, ctx.root)
+	if err != nil {
+		return plan{}, fmt.Errorf("%v; nothing was written", err)
+	}
+
+	setString(doc, "mode", mode)
+	switch mode {
+	case "tracker":
+		setString(doc, "tracker", tracker)
+	case "local":
+		delete(doc, "tracker")
+	}
+	if len(paths) > 0 {
+		raw, err := json.Marshal(paths)
+		if err != nil {
+			return plan{}, err
+		}
+		doc["criticalPaths"] = raw
+	}
+
+	body, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return plan{}, err
+	}
+	body = append(body, '\n')
+	return plan{
+		root:    ctx.root,
+		mode:    mode,
+		tracker: tracker,
+		target:  target,
+		paths:   paths,
+		body:    body,
+	}, nil
+}
+
+func writePlan(pl plan) error {
+	if err := os.MkdirAll(filepath.Dir(pl.target), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(pl.target, pl.body, 0o644); err != nil {
+		return err
+	}
+	if pl.mode == "stealth" {
+		if err := resume.ExcludePath(pl.root, docsAgents); err != nil {
+			return fmt.Errorf("wrote %s but could not exclude %s: %v", pl.target, docsAgents, err)
+		}
+	}
+	return nil
+}
+
+func printSummary(stdout io.Writer, ctx repoContext, pl plan) {
+	fmt.Fprintf(stdout, "harness setup: mode %s\n", pl.mode)
+	fmt.Fprintf(stdout, "config: %s\n", pl.target)
+	fmt.Fprintf(stdout, "tracker: %s\n", orNone(pl.tracker))
+	fmt.Fprintf(stdout, "criticalPaths: %s\n", orNone(strings.Join(pl.paths, ", ")))
+	if pl.mode == "stealth" && ctx.hasCommitted {
+		fmt.Fprintf(stdout, "note: %s still takes precedence over the stealth config; remove it to switch\n", changemap.ConfigPath)
+	}
 }
 
 func Command(args []string, stdout, stderr io.Writer) int {
@@ -89,108 +255,43 @@ func Command(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	remote, _ := run.Git(root, "remote", "-v")
-	github := strings.Contains(remote, "github.com")
-	if *mode == "" {
-		if existing, source, err := changemap.LoadRepoConfig(root); err == nil && *tracker == "" {
-			if existing.Mode != "" {
-				*mode = existing.Mode
-			} else if source == changemap.SourceStealth {
-				*mode = "stealth"
+	ctx := probeRepo(root)
+	var pl plan
+	if *mode == "" && *tracker == "" && isInteractive(stdout) {
+		p := newPicker(ctx)
+		p.style = ui.For(stdout)
+		final, err := tea.NewProgram(p, tea.WithOutput(stdout), tea.WithInput(os.Stdin)).Run()
+		if err != nil {
+			fmt.Fprintf(stderr, "harness setup: %v\n", err)
+			return 1
+		}
+		res := final.(picker)
+		if !res.done {
+			fmt.Fprintln(stdout, "nothing written")
+			return 0
+		}
+		pl = res.plan
+	} else {
+		selectedMode := *mode
+		if selectedMode == "" {
+			if *tracker != "" {
+				selectedMode = "tracker"
+			} else {
+				selectedMode = ctx.defaultMode()
 			}
 		}
-	}
-	if *mode == "" {
-		if *tracker != "" || github {
-			*mode = "tracker"
-		} else {
-			*mode = "local"
-		}
-	}
-	if *mode != "tracker" {
-		*tracker = ""
-	}
-
-	target := filepath.Join(root, filepath.FromSlash(changemap.ConfigPath))
-	if *mode == "stealth" {
-		target, err = changemap.StealthPath(root)
+		pl, err = preparePlan(ctx, selectedMode, *tracker)
 		if err != nil {
 			fmt.Fprintf(stderr, "harness setup: %v\n", err)
 			return 2
 		}
 	}
 
-	doc, err := readDoc(target)
-	if err != nil {
-		fmt.Fprintf(stderr, "harness setup: %v\n", err)
-		return 2
-	}
-	if *mode == "tracker" && *tracker == "" {
-		var existingTracker string
-		if raw, ok := doc["tracker"]; ok {
-			_ = json.Unmarshal(raw, &existingTracker)
-		}
-		if existingTracker != "" {
-			*tracker = existingTracker
-		} else if github {
-			*tracker = "github"
-		} else {
-			fmt.Fprintln(stderr, "harness setup: no GitHub remote to detect a tracker from; pass --tracker <name>")
-			return 2
-		}
-	}
-	paths, err := mergeCriticalPaths(doc, root)
-	if err != nil {
-		fmt.Fprintf(stderr, "harness setup: %v; nothing was written\n", err)
-		return 2
-	}
-
-	setString(doc, "mode", *mode)
-	switch *mode {
-	case "tracker":
-		setString(doc, "tracker", *tracker)
-	case "local":
-		delete(doc, "tracker")
-	}
-	if len(paths) > 0 {
-		raw, err := json.Marshal(paths)
-		if err != nil {
-			fmt.Fprintf(stderr, "harness setup: %v\n", err)
-			return 1
-		}
-		doc["criticalPaths"] = raw
-	}
-
-	body, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
+	if err := writePlan(pl); err != nil {
 		fmt.Fprintf(stderr, "harness setup: %v\n", err)
 		return 1
 	}
-	body = append(body, '\n')
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		fmt.Fprintf(stderr, "harness setup: %v\n", err)
-		return 1
-	}
-	if err := os.WriteFile(target, body, 0o644); err != nil {
-		fmt.Fprintf(stderr, "harness setup: %v\n", err)
-		return 1
-	}
-	if *mode == "stealth" {
-		if err := resume.ExcludePath(root, docsAgents); err != nil {
-			fmt.Fprintf(stderr, "harness setup: wrote %s but could not exclude %s: %v\n", target, docsAgents, err)
-			return 1
-		}
-	}
-
-	fmt.Fprintf(stdout, "harness setup: mode %s\n", *mode)
-	fmt.Fprintf(stdout, "config: %s\n", target)
-	fmt.Fprintf(stdout, "tracker: %s\n", orNone(*tracker))
-	fmt.Fprintf(stdout, "criticalPaths: %s\n", orNone(strings.Join(paths, ", ")))
-	if *mode == "stealth" {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(changemap.ConfigPath))); err == nil {
-			fmt.Fprintf(stdout, "note: %s still takes precedence over the stealth config; remove it to switch\n", changemap.ConfigPath)
-		}
-	}
+	printSummary(stdout, ctx, pl)
 	return 0
 }
 

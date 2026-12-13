@@ -143,7 +143,7 @@ A line with no label comes from the preset. `--json` carries each tier's `effort
 `harness setup` configures a repository's mode, tracker, and `criticalPaths`. The `setup-harness` skill runs it instead of hand-writing configuration.
 
 ```sh
-harness setup                             # tracker when a GitHub remote exists, otherwise local (or preserves the current mode)
+harness setup                             # interactive in a terminal; non-interactively keeps current mode, or picks tracker on GitHub else local
 harness setup --mode tracker              # commit docs/agents/harness.json with tracker "github"
 harness setup --mode tracker --tracker linear  # commit docs/agents/harness.json with another tracker
 harness setup --mode local                # commit docs/agents/harness.json with no tracker
