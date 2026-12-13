@@ -518,10 +518,11 @@ func (e Env) review(root string, p pull, c *Check, baseRef string) error {
 		}
 		status = "current"
 		for _, f := range changed {
+			tier := changemap.Classify(f, cfg).Tier
 			switch {
-			case keepsSkills && projectSkill(f):
+			case keepsSkills && projectSkill(f) && tier != changemap.Critical:
 				status = "skills"
-			case changemap.Classify(f, cfg).Tier != changemap.TestsDocs:
+			case tier != changemap.TestsDocs:
 				return "stale", changed, nil
 			case status == "current":
 				status = "tests-docs"

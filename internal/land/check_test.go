@@ -618,6 +618,15 @@ func TestRunVerdict(t *testing.T) {
 	}
 	holds(t, c, "review verdict of")
 
+	kept := p.HeadRefOid
+	f.commit(map[string]string{".claude/skills/verify-model/seed.sql": "select 1;\n"})
+	f.push(p)
+	if r := f.one(1).RunVerdict; r.Status != "stale" {
+		t.Fatalf("a later critical file under a skill directory got run %+v", r)
+	}
+	f.git(f.dir, "reset", "-q", "--hard", kept)
+	f.push(p)
+
 	f.commit(map[string]string{"b.go": "package b\n\nvar B = 1\n"})
 	f.push(p)
 	f.verdict(1, "PASS", p.HeadRefOid, "me")

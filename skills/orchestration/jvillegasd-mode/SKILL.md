@@ -115,7 +115,7 @@ Each entry is when it applies, then the rule.
 A playbook's Finish step is these (each its own item on a tracked todo list):
 
 1. Run `change-map`, never `skip:`. No size, tier, or kind of change exempts it, a one-line docs fix included; when nothing changed, its empty result is the map. Its `Tiers:` line always goes into the pull request description, because `harness land check` enforces it. In chat, when the map's highest tier (`maxTier` in `harness change-map --json`, or zero `critical`/`behavioral`/`structural` files in the `Tiers:` counts) is `tests-docs` or `mechanical`, keep the prose to the `Tiers:` line and the merge danger instead of the full must-read/skim/skip walkthrough, unless the human asks for the detailed map.
-2. Verify on the surface the user touches (`verify-work`, or the project's `verify-<app>` skill), and run the blind `review` at the level `harness review level` reports, before the pull request is called ready. The slow checks run here once, on the final head: the full suite, the formal mutation and deep runs, then the run-as-user verdict last, once the app code is final.
+2. Verify on the surface the user touches (`verify-work`, or the project's `verify-<app>` skill), and run the blind `review` at the level `harness review level` reports, before the pull request is called ready. The slow checks run here once, on the final head: the full suite, and the formal mutation and deep runs when the pull request changed the model. The run-as-user verdict comes last, after review's repairs, as `open-pr` orders it.
 3. Run `open-pr`, unless the human said to keep the work local.
 4. In a full run, land the pull requests as Stack or full describes.
 

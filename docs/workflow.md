@@ -30,7 +30,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | A diff or files carry narration, dead code in comments, or workaround excuses (`open-pr` also runs it on every PR's diff) | `/no-comments` |
 | The project needs a scripted way to drive the real app | `/create-verification-skill` |
 | A project's verify skill or its feature map may have drifted | `/maintain-verification-skill` |
-| Code needs a lasting formal check of a model or proof | `/create-formal-verification-skill` |
+| Code needs a lasting formal check of a model or proof (keep each run in minutes: split a growing model into configs per concern, as `verify-work` describes) | `/create-formal-verification-skill` |
 | A formal check may be out of date after merges, refactors, or edits that skipped it (not after every change; `verify-work` says what each change reruns) | `/maintain-formal-verification-skill` |
 | A state machine needs model checking | `/statechart` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
@@ -61,7 +61,7 @@ Three skills prove that a change works, and each one answers a different questio
 
 | You want | Skill | What it leaves |
 | --- | --- | --- |
-| To know whether a change is safe to merge | `verify-work`, which runs on its own before a PR opens | A run-as-user verdict comment that `/land` reads |
+| To know whether a change is safe to merge | `verify-work`, whose run-as-user verdict runs once per PR, after review, on the final head | A run-as-user verdict comment that `/land` reads |
 | Tests of a flow that stay in the repository | `tdd` | Tests and fixtures in the project's own test suite |
 | A way for agents to drive the real app at all | `/create-verification-skill` | A `verify-<app>` skill and a feature map |
 
