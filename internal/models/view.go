@@ -176,34 +176,36 @@ func writeJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
-// drawTree draws a card per tier, then the reader and worker profiles hanging
-// under the pill of the tier they install at.
+// drawTree draws a card per tier, followed by a compact footer for the
+// installed reader and worker agents.
 func drawTree(s ui.Style, rep report, w io.Writer) {
 	fmt.Fprintln(w, s.Title("harness models", "preset "+rep.Preset, "~/.harness/state.json"))
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, s.Title("tier defaults", "preset "+rep.Preset))
 	drawCards(s, rep, w)
+	if len(rep.Roles) == 0 {
+		return
+	}
+	tierProblems := map[string]string{}
+	for _, t := range rep.Tiers {
+		tierProblems[t.Tier] = t.Problem
+	}
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, s.Title("profiles", "the model each installed agent runs on"))
-	for i, t := range rep.Tiers {
-		fmt.Fprintln(w)
-		fmt.Fprintln(w, s.Pill(ui.Hue(i), t.Tier, 8))
-		var members []roleView
-		for _, r := range rep.Roles {
-			if r.Tier == t.Tier {
-				members = append(members, r)
-			}
+	rows := make([][]string, len(rep.Roles))
+	for i, r := range rep.Roles {
+		rows[i] = []string{
+			"  " + s.Bold(r.Role),
+			s.Dim(r.Tier),
+			s.Resolved(r.Client, r.Model),
+			s.Dim("effort") + " " + drawEffort(s, r.Effort),
 		}
-		if len(members) == 0 {
-			fmt.Fprintln(w, s.Branch(true)+s.Dim("no profile installs here; route a launch here on request"))
-		}
-		for j, r := range members {
-			last := j == len(members)-1
-			fmt.Fprintln(w, strings.TrimRight(s.Branch(last)+drawMember(s, r), " "))
-			for _, p := range memberProblems(r) {
-				if p != t.Problem {
-					fmt.Fprintln(w, s.Stem(last)+s.Warn(p))
-				}
+	}
+	for i, line := range s.Table(nil, rows) {
+		fmt.Fprintln(w, strings.TrimRight(line, " "))
+		r := rep.Roles[i]
+		for _, p := range memberProblems(r) {
+			if p != tierProblems[r.Tier] {
+				fmt.Fprintln(w, "    "+s.Warn(p))
 			}
 		}
 	}
@@ -268,14 +270,6 @@ func tierProblem(t tierView) string {
 		return strings.TrimSuffix(t.Problem, "; install renders the client default") + "; launches at " + t.Tier + " fall back to " + t.Fallback
 	}
 	return t.Problem
-}
-
-// drawMember is a profile under its tier: its name, effort, the model it runs
-// on, and where it came from.
-func drawMember(s ui.Style, r roleView) string {
-	line := ui.Pad(r.Role, 13) + " " + s.Dim("effort") + " " + drawEffort(s, r.Effort)
-	line += "  " + s.Resolved(r.Client, r.Model)
-	return line + "  " + s.Dim("tier chosen at launch")
 }
 
 func drawEffort(s ui.Style, effort string) string {

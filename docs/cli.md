@@ -125,18 +125,11 @@ harness models reset                                   # drop every tier setting
 
 `harness models` stores a preset and tier bindings in `~/.harness/state.json` and resolves routes from them.
 
-`show` prints two sections. `tier defaults` has one card per tier: what the tier is for, `runs on` with the model that serves it now, and one `with <preset>` line per other preset with the model that preset would serve it with. A Claude alias made for the tier follows its model as `or fable`, whether or not your plan includes it. When a client lists no model for the tier, the card shows what a launch falls back to: the next tier, served by that tier's own client, such as `codex › gpt-6.1-sol at high`. A model that cannot run, such as a pinned one the client no longer lists, is marked `not runnable`. A tier you set with `tier set` keeps its client under every preset. Each card also shows the tier's `effort` and its `fallbacks` in order. `profiles` lists the installed `reader` and `worker` agents under the tier they install at, with the model they run on, as `<client> › <model>`. `tier show` prints the cards alone.
+`show` prints `tier defaults` followed by a compact two-line footer for the installed `reader` and `worker` agents. `tier defaults` has one card per tier: what the tier is for, `runs on` with the model that serves it now, and one `with <preset>` line per other preset with the model that preset would serve it with. A Claude alias made for the tier follows its model as `or fable`, whether or not your plan includes it. When a client lists no model for the tier, the card shows what a launch falls back to: the next tier, served by that tier's own client, such as `codex › gpt-6.1-sol at high`. A model that cannot run, such as a pinned one the client no longer lists, is marked `not runnable`. A tier you set with `tier set` keeps its client under every preset. Each card also shows the tier's `effort` and its `fallbacks` in order. The two footer rows list `reader` and `worker` with their default tier, resolved `<client> › <model>`, and effort. `tier show` prints the cards alone.
 
 `harness models` with no arguments, in a terminal, opens a picker. Its first screen offers each preset, with a preview of the models it runs each tier on, or `custom`. The custom screen lists every tier with what it runs on now, marks the ones you set with `set`, and queues each change as the `harness models` command it runs. A tier takes a client and then a model; on the client screen, `e` edits its effort and `f` its fallback order. A tier marked `set` also offers `reset`. Each change is checked when you pick it, so `save` writes everything queued. `esc` goes back one screen, and `q` quits without writing.
 
-Each line is labeled with where it comes from:
-
-| Label | Meaning |
-| --- | --- |
-| `set` | You set this tier, and it is saved in `~/.harness/state.json` |
-| `tier chosen at launch` | A profile, which runs at the tier the agent routes each launch to |
-
-A line with no label comes from the preset. `--json` carries each tier's `effort`, `fallbacks`, `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a launch routed to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
+A tier you set with `tier set` is marked `set`; an unmarked tier comes from the preset. `--json` carries each tier's `effort`, `fallbacks`, `presets`, the model each preset serves it with and `tier` on a fallback, and `others`, the model a launch routed to each other client would get. The settings live on each machine, so two machines can show different results until you set them the same way on both.
 
 ## Setup
 

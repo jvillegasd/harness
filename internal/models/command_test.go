@@ -441,3 +441,34 @@ func TestAnEffortTheModelLacksIsDroppedWithANote(t *testing.T) {
 		t.Errorf("an effort haiku lacks was not dropped with a note: %+v", got)
 	}
 }
+
+func TestShowPrintsCompactFooterWithoutRepeatingTiers(t *testing.T) {
+	listingPath(t)
+	path := seeded(t, "")
+	out := runOK(t, path, "show")
+	for _, forbidden := range []string{"profiles", "installed agents", "no profile installs here", "tier chosen at launch"} {
+		if strings.Contains(out, forbidden) {
+			t.Errorf("show still contains %q:\n%s", forbidden, out)
+		}
+	}
+	for _, pill := range []string{" HEAVY ", " HIGH ", " STANDARD ", " FAST "} {
+		if got := strings.Count(out, pill); got != 1 {
+			t.Errorf("show printed %q %d times, want 1:\n%s", pill, got, out)
+		}
+	}
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(lines) < 3 || lines[len(lines)-3] != "" {
+		t.Fatalf("expected blank separator before the two footer rows:\n%s", out)
+	}
+	readerRow, workerRow := lines[len(lines)-2], lines[len(lines)-1]
+	for _, want := range []string{"reader", "fast", "claude › haiku", "effort default"} {
+		if !strings.Contains(readerRow, want) {
+			t.Errorf("reader footer row %q missing %q", readerRow, want)
+		}
+	}
+	for _, want := range []string{"worker", "standard", "codex  › gpt-6.1-terra", "effort default"} {
+		if !strings.Contains(workerRow, want) {
+			t.Errorf("worker footer row %q missing %q", workerRow, want)
+		}
+	}
+}
