@@ -441,3 +441,31 @@ func TestAnEffortTheModelLacksIsDroppedWithANote(t *testing.T) {
 		t.Errorf("an effort haiku lacks was not dropped with a note: %+v", got)
 	}
 }
+
+func TestShowPrintsCompactFooterWithoutRepeatingTiers(t *testing.T) {
+	listingPath(t)
+	path := seeded(t, "")
+	out := runOK(t, path, "show")
+	for _, forbidden := range []string{"profiles", "installed agents", "no profile installs here", "tier chosen at launch"} {
+		if strings.Contains(out, forbidden) {
+			t.Errorf("show still contains %q:\n%s", forbidden, out)
+		}
+	}
+	for _, pill := range []string{" HEAVY ", " HIGH ", " STANDARD ", " FAST "} {
+		if got := strings.Count(out, pill); got != 1 {
+			t.Errorf("show printed %q %d times, want 1:\n%s", pill, got, out)
+		}
+	}
+	for _, want := range []string{
+		"reader",
+		"fast",
+		"claude › haiku",
+		"worker",
+		"standard",
+		"codex  › gpt-6.1-terra",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("show footer missing %q:\n%s", want, out)
+		}
+	}
+}
