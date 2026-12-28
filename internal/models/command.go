@@ -37,7 +37,8 @@ Tiers, strongest first: heavy (system design, architecture), high (defects, engi
 standard (scoped work with tests), fast (classification, gathering data in volume, boilerplate).
 Claude runs opus for heavy and high (fable also fits heavy), sonnet, haiku.
 Codex runs its newest listed -astra, -sol, -terra, -luna model.
-Antigravity runs its newest listed -neon (heavy and high), -carbon, -hydrogen model (effort defaults to medium).
+Antigravity runs its newest listed -neon (heavy and high), -carbon, -hydrogen model (effort defaults to medium;
+-neon always runs at medium, also when a launch or a tier asks for more).
 OpenCode runs only a model named with tier set <tier>.
 heavy falls back to high when no heavy model is listed.
 

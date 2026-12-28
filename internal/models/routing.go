@@ -177,8 +177,8 @@ func (c Choice) route(tier string, opts routeOptions, cat *Catalog) (tierRoute, 
 	}
 	effort := cmp.Or(opts.effort, tierEffort(tier, b))
 	if err := Runnable(selected, model, effort, cat); err != nil {
-		skipped = append(skipped, err.Error()+", using the client default effort")
-		effort = ""
+		effort = cat.defaultEffort(selected, model)
+		skipped = append(skipped, err.Error()+", using "+cmp.Or(effort, "the client default")+" effort")
 	}
 	return tierRoute{Tier: tier, Client: selected, Model: model, Effort: effort,
 		Source: source, Note: strings.Join(skipped, "; "), Fallbacks: reportFallbacks}, nil

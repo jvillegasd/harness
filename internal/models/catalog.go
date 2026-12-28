@@ -35,6 +35,11 @@ var (
 	codexModel  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
 )
 
+// Neon runs at one effort on every launch, whatever a tier or a launch asks for.
+const neonEffort = "medium"
+
+var neonModel = regexp.MustCompile(`^gemini-[0-9][0-9.]*-neon$`)
+
 var ErrNotListed = errors.New("not listed")
 
 type Catalog struct {
@@ -87,6 +92,15 @@ func (c *Catalog) AntigravityEfforts(model string) []string {
 	return append([]string{""}, c.antigravityEfforts[model]...)
 }
 
+// defaultEffort is the effort a launch falls back to when the model does not take the one asked for: medium on
+// Antigravity, whose own default is high, else empty, the client's default.
+func (c *Catalog) defaultEffort(client, model string) string {
+	if client == "antigravity" && slices.Contains(c.AntigravityEfforts(model), "medium") {
+		return "medium"
+	}
+	return ""
+}
+
 func antigravityCatalog() ([]string, map[string][]string, error) {
 	out, err := exec.Command("agy", "models").Output()
 	if err != nil {
@@ -122,6 +136,9 @@ func antigravityCatalog() ([]string, map[string][]string, error) {
 		slices.SortFunc(list, func(a, b string) int {
 			return slices.Index(antigravityEffortsOrder, a) - slices.Index(antigravityEffortsOrder, b)
 		})
+		if neonModel.MatchString(base) && slices.Contains(list, neonEffort) {
+			list = []string{neonEffort}
+		}
 		efforts[base] = list
 	}
 	return slugs, efforts, nil
@@ -211,6 +228,9 @@ func Runnable(client, model, effort string, cat *Catalog) error {
 			return fmt.Errorf("antigravity has no model %q; run `agy models`: %w", model, ErrNotListed)
 		}
 		if effort != "" && !slices.Contains(cat.antigravityEfforts[model], effort) {
+			if neonModel.MatchString(model) {
+				return fmt.Errorf("the harness runs %s at %s effort only, not %q", model, neonEffort, effort)
+			}
 			return fmt.Errorf("antigravity %s does not support effort %q", model, effort)
 		}
 	}

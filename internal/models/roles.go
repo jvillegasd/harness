@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jvillegasd/harness/internal/agents"
@@ -62,14 +61,14 @@ func (c Choice) resolveAt(name, tier, client, effort string, cat *Catalog) Resol
 		out.Note = fmt.Sprintf("%s unavailable on %s, fell back to %s", out.Tier, out.Client, next)
 		out.Tier = next
 	}
-	if out.Err == nil && out.Effort == "" && out.Client == "antigravity" && slices.Contains(cat.AntigravityEfforts(out.Model), "medium") {
-		out.Effort = "medium"
+	if out.Err == nil && out.Effort == "" {
+		out.Effort = cat.defaultEffort(out.Client, out.Model)
 	}
 	if out.Err == nil && out.Effort != "" {
 		if err := Runnable(out.Client, out.Model, out.Effort, cat); err != nil && Runnable(out.Client, out.Model, "", cat) == nil {
 			out.EffortErr = err
-			out.Note = strings.TrimPrefix(out.Note+"; ", "; ") + err.Error() + ", so it runs at the client default effort"
-			out.Effort = ""
+			out.Note = strings.TrimPrefix(out.Note+"; ", "; ") + err.Error() + ", so it runs at " + cmp.Or(cat.defaultEffort(out.Client, out.Model), "the client default") + " effort"
+			out.Effort = cat.defaultEffort(out.Client, out.Model)
 		}
 	}
 	return out

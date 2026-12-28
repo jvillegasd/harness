@@ -324,7 +324,8 @@ func TestModelsTierRouting(t *testing.T) {
 			t.Errorf("show lacks %q", want)
 		}
 	}
-	checkRoute("high", "antigravity", "gemini-4-neon", "high", []string{"claude"}, "--other-family", "claude")
+	checkRoute("high", "antigravity", "gemini-4-neon", "medium", []string{"claude", "at medium effort only"}, "--other-family", "claude")
+	checkRoute("high", "antigravity", "gemini-4-neon", "medium", []string{"at medium effort only"}, "--client", "antigravity", "--effort", "xhigh")
 	checkRoute("high", "codex", "gpt-6.1-sol", "low", []string{"claude", "antigravity"}, "--other-family", "claude", "--exclude", "antigravity", "--effort", "low")
 	checkRoute("high", "claude", "opus", "high", []string{"no other", "antigravity", "codex"}, "--other-family", "claude", "--exclude", "antigravity,codex")
 	checkRoute("high", "codex", "gpt-6.1-sol", "", []string{"client default"}, "--client", "codex", "--effort", "minimal")

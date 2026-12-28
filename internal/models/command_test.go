@@ -173,6 +173,7 @@ func TestSetRejectsInvalidValuesWithoutWriting(t *testing.T) {
 		"unlisted codex model":        {"tier", "set", "high", "--client", "codex", "--model", "gpt-nope"},
 		"hidden codex model":          {"tier", "set", "high", "--client", "codex", "--model", "gpt-9-sol"},
 		"unlisted antigravity model":  {"tier", "set", "high", "--client", "antigravity", "--model", "gemini-nope"},
+		"effort neon never runs at":   {"tier", "set", "high", "--client", "antigravity", "--effort", "high"},
 		"effort antigravity lacks":    {"tier", "set", "standard", "--client", "antigravity", "--effort", "xhigh"},
 		"unlisted opencode model":     {"tier", "set", "high", "--client", "opencode", "--model", "openai/nope"},
 		"opencode with no model":      {"tier", "set", "high", "--client", "opencode"},
@@ -424,8 +425,10 @@ func TestAntigravityPresetAndEffortDefaults(t *testing.T) {
 	if got := resolved(t, path, "fast", "", ""); got.Client != "antigravity" || got.Model != "gemini-4-hydrogen" || got.Effort != "medium" {
 		t.Errorf("fast under antigravity preset = %v", got)
 	}
-	if got := resolved(t, path, "heavy", "", "xhigh"); got.Model != "gemini-4-neon" || got.Effort != "xhigh" {
-		t.Errorf("explicit effort on antigravity = %v", got)
+	for _, effort := range []string{"low", "high", "xhigh"} {
+		if got := resolved(t, path, "heavy", "", effort); got.Model != "gemini-4-neon" || got.Effort != "medium" || !strings.Contains(got.Note, "at medium effort only") {
+			t.Errorf("neon asked for %s = %v, want medium with a note", effort, got)
+		}
 	}
 	// Pinning an orchestrator model with no effort levels leaves effort at inherit without a warning.
 	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-pro-orchestrator-neon")
