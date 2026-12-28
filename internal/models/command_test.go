@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -430,10 +431,26 @@ func TestAntigravityPresetAndEffortDefaults(t *testing.T) {
 			t.Errorf("neon asked for %s = %v, want medium with a note", effort, got)
 		}
 	}
+	// A Neon that lists no medium keeps the efforts it has, and the refusal says so.
+	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-3-neon")
+	if got := resolved(t, path, "heavy", "", "medium"); !strings.Contains(got.Note, `antigravity gemini-3-neon does not support effort "medium"`) {
+		t.Errorf("a neon without medium = %v", got)
+	}
 	// Pinning an orchestrator model with no effort levels leaves effort at inherit without a warning.
 	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-pro-orchestrator-neon")
 	if got := resolved(t, path, "heavy", "", ""); got.Model != "gemini-pro-orchestrator-neon" || got.Effort != "inherit" || got.Note != "" {
 		t.Errorf("orchestrator model on antigravity = %v", got)
+	}
+}
+
+func TestTheCatalogOffersNeonOnlyAtMedium(t *testing.T) {
+	listingPath(t)
+	cat := new(Catalog)
+	if got := cat.AntigravityEfforts("gemini-4-neon"); !slices.Equal(got, []string{"", "medium"}) {
+		t.Errorf("neon efforts = %q", got)
+	}
+	if got := cat.AntigravityEfforts("gemini-4-carbon"); !slices.Contains(got, "high") {
+		t.Errorf("carbon efforts = %q, want its own", got)
 	}
 }
 

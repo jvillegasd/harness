@@ -68,7 +68,7 @@ func antigravityCatalogOf() *Catalog {
 	return &Catalog{
 		antigravity: []string{"gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"},
 		antigravityEfforts: map[string][]string{
-			"gemini-4-neon":     {"low", "medium", "high", "xhigh"},
+			"gemini-4-neon":     {"medium"},
 			"gemini-4-carbon":   {"low", "medium", "high"},
 			"gemini-4-hydrogen": {"low", "medium", "high"},
 		},
@@ -181,7 +181,7 @@ func TestPickerOffersAntigravityModelsAndEfforts(t *testing.T) {
 		t.Errorf("antigravity models offered %v", got)
 	}
 	efforts := drive(t, choose(t, choose(t, models, newest), "high"), tea.KeyPressMsg{Code: 'e', Text: "e"})
-	if got := efforts.options(); !slices.Equal(got, []string{tierDefault, "low", "medium", "high", "xhigh"}) {
+	if got := efforts.options(); !slices.Equal(got, []string{tierDefault, "medium"}) {
 		t.Errorf("antigravity efforts offered %v", got)
 	}
 }
