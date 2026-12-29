@@ -85,6 +85,12 @@
       "skillPath": "skills/create-verification-skill/SKILL.md",
       "computedHash": "8922d9f88a8376171d1c267f9a5e39e8e02e645f73db2a47d634d1502e53807b"
     },
+    "deslop-ui": {
+      "source": "gwevans/skills",
+      "sourceType": "github",
+      "skillPath": "skills/deslop-ui/SKILL.md",
+      "computedHash": "6553325893c3019e49206d2d343ff8c6398cae132b87bef7fc6e7b3dc0a76583"
+    },
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
       "sourceType": "github",
