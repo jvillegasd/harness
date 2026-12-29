@@ -60,7 +60,7 @@ The reviewer runs on a different model family from your session, so it does not 
 harness models tier set high --client codex --effort medium --fallback claude,antigravity
 ```
 
-Setting `--effort high` on the `high` tier makes every `medium` review run at `high` effort too. A reviewer on Neon is the exception: it runs at `medium` at every level.
+Setting `--effort high` on the `high` tier makes every `medium` review run at `high` effort too.
 
 ## What happens during a review
 

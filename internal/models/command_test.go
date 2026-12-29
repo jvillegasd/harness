@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -174,7 +173,6 @@ func TestSetRejectsInvalidValuesWithoutWriting(t *testing.T) {
 		"unlisted codex model":        {"tier", "set", "high", "--client", "codex", "--model", "gpt-nope"},
 		"hidden codex model":          {"tier", "set", "high", "--client", "codex", "--model", "gpt-9-sol"},
 		"unlisted antigravity model":  {"tier", "set", "high", "--client", "antigravity", "--model", "gemini-nope"},
-		"effort neon never runs at":   {"tier", "set", "high", "--client", "antigravity", "--effort", "high"},
 		"effort antigravity lacks":    {"tier", "set", "standard", "--client", "antigravity", "--effort", "xhigh"},
 		"unlisted opencode model":     {"tier", "set", "high", "--client", "opencode", "--model", "openai/nope"},
 		"opencode with no model":      {"tier", "set", "high", "--client", "opencode"},
@@ -426,15 +424,8 @@ func TestAntigravityPresetAndEffortDefaults(t *testing.T) {
 	if got := resolved(t, path, "fast", "", ""); got.Client != "antigravity" || got.Model != "gemini-4-hydrogen" || got.Effort != "medium" {
 		t.Errorf("fast under antigravity preset = %v", got)
 	}
-	for _, effort := range []string{"low", "high", "xhigh"} {
-		if got := resolved(t, path, "heavy", "", effort); got.Model != "gemini-4-neon" || got.Effort != "medium" || !strings.Contains(got.Note, "at medium effort only") {
-			t.Errorf("neon asked for %s = %v, want medium with a note", effort, got)
-		}
-	}
-	// A Neon that lists no medium keeps the efforts it has, and the refusal says so.
-	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-3-neon")
-	if got := resolved(t, path, "heavy", "", "medium"); !strings.Contains(got.Note, `antigravity gemini-3-neon does not support effort "medium"`) {
-		t.Errorf("a neon without medium = %v", got)
+	if got := resolved(t, path, "heavy", "", "xhigh"); got.Model != "gemini-4-neon" || got.Effort != "xhigh" {
+		t.Errorf("explicit effort on antigravity = %v", got)
 	}
 	// Pinning an orchestrator model with no effort levels leaves effort at inherit without a warning.
 	runOK(t, path, "tier", "set", "heavy", "--client", "antigravity", "--model", "gemini-pro-orchestrator-neon")
@@ -443,22 +434,15 @@ func TestAntigravityPresetAndEffortDefaults(t *testing.T) {
 	}
 }
 
-func TestTheCatalogOffersNeonOnlyAtMedium(t *testing.T) {
-	listingPath(t)
-	cat := new(Catalog)
-	if got := cat.AntigravityEfforts("gemini-4-neon"); !slices.Equal(got, []string{"", "medium"}) {
-		t.Errorf("neon efforts = %q", got)
-	}
-	if got := cat.AntigravityEfforts("gemini-4-carbon"); !slices.Contains(got, "high") {
-		t.Errorf("carbon efforts = %q, want its own", got)
-	}
-}
-
 func TestAnEffortTheModelLacksIsDroppedWithANote(t *testing.T) {
 	listingPath(t)
 	path := seeded(t, "")
 	if got := resolved(t, path, "fast", "claude", "low"); got.Effort != "inherit" || !strings.Contains(got.Note, `claude haiku does not support effort "low", so it runs at the client default effort`) {
 		t.Errorf("an effort haiku lacks was not dropped with a note: %+v", got)
+	}
+	// Antigravity's own default is high, so a refused effort falls back to medium there.
+	if got := resolved(t, path, "heavy", "antigravity", "minimal"); got.Model != "gemini-4-neon" || got.Effort != "medium" || !strings.Contains(got.Note, "so it runs at medium effort") {
+		t.Errorf("an effort neon lacks did not fall back to medium: %+v", got)
 	}
 }
 

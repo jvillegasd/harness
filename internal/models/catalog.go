@@ -35,11 +35,6 @@ var (
 	codexModel  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
 )
 
-// Neon runs at one effort on every launch, whatever a tier or a launch asks for, when it lists that effort.
-const neonEffort = "medium"
-
-var neonModel = regexp.MustCompile(`^gemini-[0-9][a-z0-9.-]*-neon$`)
-
 var ErrNotListed = errors.New("not listed")
 
 type Catalog struct {
@@ -136,9 +131,6 @@ func antigravityCatalog() ([]string, map[string][]string, error) {
 		slices.SortFunc(list, func(a, b string) int {
 			return slices.Index(antigravityEffortsOrder, a) - slices.Index(antigravityEffortsOrder, b)
 		})
-		if neonModel.MatchString(base) && slices.Contains(list, neonEffort) {
-			list = []string{neonEffort}
-		}
 		efforts[base] = list
 	}
 	return slugs, efforts, nil
@@ -228,9 +220,6 @@ func Runnable(client, model, effort string, cat *Catalog) error {
 			return fmt.Errorf("antigravity has no model %q; run `agy models`: %w", model, ErrNotListed)
 		}
 		if effort != "" && !slices.Contains(cat.antigravityEfforts[model], effort) {
-			if neonModel.MatchString(model) && slices.Contains(cat.antigravityEfforts[model], neonEffort) {
-				return fmt.Errorf("the harness runs %s at %s effort only, not %q", model, neonEffort, effort)
-			}
 			return fmt.Errorf("antigravity %s does not support effort %q", model, effort)
 		}
 	}
