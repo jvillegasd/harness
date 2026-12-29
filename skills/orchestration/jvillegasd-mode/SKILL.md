@@ -36,6 +36,7 @@ jvillegasd-mode lasts the conversation. "New task" means match again from step 1
 | A shape or interface to choose, with no precedent | [design](playbooks/design.md) |
 | A new piece of UI (a menu, a component, a screen) to take from idea, or from a finished design export, to ship, or one new animation on UI that exists | [build something new](playbooks/build-something-new.md) |
 | An existing app's motion feels off, a motion pass over an app or an area, or content jumps on load or after interaction | [fix an existing app](playbooks/existing-app.md) |
+| An existing screen to deslop: cluttered, wordy, or generic-looking, with its behavior kept | `deslop-ui`'s steps, then Finish |
 | A touch interaction (a drawer, a sheet, a swipeable card) or a web app that should feel native on a phone | [build for mobile](playbooks/build-for-mobile.md) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | Make the change with `writing-for-agents`, run the repository's checks, then Finish |
 | A prototype, spike, or mock-up | `proto`'s steps |
@@ -75,7 +76,7 @@ These hold at every step of every playbook.
 - **A step that verifies** passes only on the surface it names. Inconclusive, or green or measured on another surface, is not a pass.
 - **A subagent to launch** (`reader` or `worker`, at the tier its work fits): launch it through `delegation`, routed with `harness models route <tier> --json` (add `--other-family` or `--exclude` as the brief needs), and name the client, model, and effort in the reply (`principle-launch-on-the-assigned-model`).
 - **Bulk that would crowd the context** (a broad search, a long log, transcript, trace, or profile, a sweep of mechanical edits): route it to a `reader` or `worker` through `delegation`, routed the same way, and keep only its reduced result, so this session stays on planning, review, and verification (`principle-guard-the-context-window`).
-- **UI or motion inside any playbook** (a feature or design step that builds UI or animates something): read `DESIGN.md` when the repository has one, apply `emil-design-eng` as the craft baseline, check `modern-web-guidance` on web targets for standard HTML, CSS, and client JS patterns, build motion with `animate` or `gestures`, make it interruptible with `interrupt-ui`, and pass `review-animations` before Finish, as [build something new](playbooks/build-something-new.md)'s preamble and steps 2 and 4 to 7 do.
+- **UI or motion inside any playbook** (a feature or design step that builds UI or animates something): read `DESIGN.md` when the repository has one, apply `emil-design-eng` as the craft baseline and `deslop-ui`'s rules to what is on the screen, check `modern-web-guidance` on web targets for standard HTML, CSS, and client JS patterns, build motion with `animate` or `gestures`, make it interruptible with `interrupt-ui`, and pass `review-animations` before Finish, as [build something new](playbooks/build-something-new.md)'s preamble and steps 2 and 4 to 8 do.
 - **A principle applies** (the index below): apply its rule. Read the principle's `SKILL.md` only when you need more than the rule, and name in the reply each principle that changed a decision.
 
 ### Principles

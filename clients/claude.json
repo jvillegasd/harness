@@ -62,6 +62,7 @@
     "caveman-commit": "name-only",
     "choreograph": "user-invocable-only",
     "codebase-design": "name-only",
+    "deslop-ui": "user-invocable-only",
     "diagnosing-bugs": "user-invocable-only",
     "domain-modeling": "name-only",
     "emil-design-eng": "user-invocable-only",

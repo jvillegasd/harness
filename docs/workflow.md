@@ -35,7 +35,7 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | A state machine needs model checking | `/statechart` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
 | Motion to build, review, audit, interrupt, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/interrupt-ui`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |
-| UI craft, layout shift, mobile web feel, modern web APIs, worst-case data, or picking a UI library | `/emil-design-eng`, `/apple-design`, `/mobile-native`, `/modern-web-guidance`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
+| UI craft, AI slop on a screen, layout shift, mobile web feel, modern web APIs, worst-case data, or picking a UI library | `/emil-design-eng`, `/deslop-ui`, `/apple-design`, `/mobile-native`, `/modern-web-guidance`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
 | Swift code to write, review, or migrate | `/write-swift` |
 | Documentation needs a technical-writing pass | `/technical-writing` |
 | A reply did not land and needs a simpler re-pitch with context | `/wait-what` |
@@ -86,6 +86,7 @@ The agent picks the playbook from the task:
 | A shape or interface to choose, with no precedent | Design playbook |
 | A new piece of UI to take from idea, or from a finished design export, to ship, or one new animation | Build something new playbook (Emil Kowalski's workflow) |
 | An existing app's motion feels off, or content jumps on load or after interaction | Fix an existing app playbook (Emil Kowalski's workflow, plus `fix-layout-shift`) |
+| An existing screen looks cluttered, wordy, or generic | `deslop-ui`'s steps, then the usual finish |
 | A drawer, sheet, swipe, or web app that should feel native on a phone | Build for mobile playbook (Emil Kowalski's workflow) |
 | Write or change a skill, an `AGENTS.md`, or a `CLAUDE.md` | `writing-for-agents`, then the repository's checks |
 | A prototype, spike, or mock-up | `proto`'s steps |
@@ -101,7 +102,7 @@ The agent picks the playbook from the task:
 
 pen.dev registers its own `pencil` MCP server in Claude Code, Codex, and OpenCode when you enable each client in its Settings → MCP, and it needs the app running with a `.pen` document open. The harness does not install it. To confirm it is connected, run `/mcp` in Claude Code or `claude mcp list` and look for `pencil`; agents T3 Code launches read the same client configuration. With it connected and the export's `.pen` document open, build something new reads exact design values from that source.
 
-Every UI playbook and the mode's UI trigger share the same baseline. The agent reads `DESIGN.md` when the repository has one, holds interaction polish to `emil-design-eng`, and on web targets checks `modern-web-guidance` for standard HTML, CSS, and client JS primitives before picking a library with `pick-ui-library`. In `build something new`, new views cover loading, empty, and error states alongside `break-ui`, and on web targets run `fix-layout-shift` when async data, images, or webfonts can shift the layout.
+Every UI playbook and the mode's UI trigger share the same baseline. The agent reads `DESIGN.md` when the repository has one, holds interaction polish to `emil-design-eng` and what is on the screen to `deslop-ui`, and on web targets checks `modern-web-guidance` for standard HTML, CSS, and client JS primitives before picking a library with `pick-ui-library`. In `build something new`, a `deslop-ui` pass cleans the built screen before it is animated, new views cover loading, empty, and error states alongside `break-ui`, and on web targets run `fix-layout-shift` when async data, images, or webfonts can shift the layout.
 
 When a row names a skill, jvillegasd-mode runs that skill's own steps. It adds its checklist and its reply, never a second copy of the skill.
 
