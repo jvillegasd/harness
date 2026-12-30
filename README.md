@@ -269,7 +269,7 @@ Two options delete things for good:
 
 ## Manage skills
 
-Skills live in `skills/<group>/<name>/`, grouped by purpose: `orchestration`, `investigation`, `planning`, `building`, `delivery`, `assurance`, `design`, `writing`, and `principles`. The group only organizes this repository. Clients call a skill by its name alone.
+Skills live in `skills/<group>/<name>/`, grouped by purpose: `orchestration`, `investigation`, `planning`, `building`, `delivery`, `assurance`, `design`, `writing`, `principles`, and `theo` (word-for-word copies of [prompts Theo Browne published](https://x.com/theo/status/2136193752117252340)). The group only organizes this repository. Clients call a skill by its name alone.
 
 Create or move a skill of your own with these commands, which also write the links each client reads:
 
