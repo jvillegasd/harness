@@ -39,6 +39,9 @@ Every skill is callable by name. The skills you start yourself come first; the r
 | Too many open issues and pull requests on the forge | `/backlog-purge` |
 | Tests are slow, flaky, or prove nothing | `/test-purge` |
 | CI is slow or expensive | `/ci-wins` |
+| A codebase has piled up code that LLMs added and nobody needs | `/slop-audit` |
+| Agents keep failing in ways you want to reproduce and score | `/history-evals` |
+| An app costs too much to run or makes users wait | `/cost-wins` |
 | A codebase needs a scan for deepening opportunities | `/improve-codebase-architecture` |
 | Motion to build, review, audit, interrupt, or remove: an animation, choreography, gestures, or frame drops | `/animate`, `/animate-expo`, `/review-animations`, `/interrupt-ui`, `/improve-animations`, `/find-animation-opportunities`, `/remove-animations`, `/choreograph`, `/gestures`, `/animation-performance`, `/animation-vocabulary` |
 | UI craft, AI slop on a screen, layout shift, mobile web feel, modern web APIs, worst-case data, or picking a UI library | `/emil-design-eng`, `/deslop-ui`, `/apple-design`, `/mobile-native`, `/modern-web-guidance`, `/break-ui`, `/fix-layout-shift`, `/prototype`, `/pick-ui-library`, `/ask-sonner`, `/learn-taste`, or `/ask-emil` to choose |
