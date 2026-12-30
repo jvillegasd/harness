@@ -1,6 +1,6 @@
 ---
 name: slop-audit
-description: "Kill slop in your codebase: read every file for the junk LLMs add, and report what can go without changing code."
+description: "Kill slop in your codebase: read every source and test file for the junk LLMs add, and report what can go without changing code."
 disable-model-invocation: true
 metadata:
   source: "https://x.com/theo/status/2136193762397438207"
