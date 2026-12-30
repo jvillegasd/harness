@@ -30,6 +30,7 @@ No text, letters, numbers or logos anywhere. Look at the result at full size and
 
 - "Seen straight on, almost no perspective" is what lets flat HTML labels sit in the scene.
 - Naming the instrument's state matters: left open, the first extinguishers came back with their gauge needles between yellow and red.
+- The empty strip comes back shorter than asked: 33% returned as 22%, then 28% after an edit. Ask for about 10 points more than the heading needs, and measure it.
 - Ask for the tool's own size: 1024x1536 (2:3) or 1536x1024 (3:2). Asked for a larger minimum, Astra cropped and enlarged the image to reach it.
 - A 2:3 portrait with the top third empty served one hero from 360 to 1920 px: bottom-anchored in a 5:7 frame on phones and tablets and 3:4 on desktop. As WebP at quality 84 it weighed 57 KB.
 - Editing the earlier image with a short numbered list of changes kept the character and objects, and fixed the gauges.
