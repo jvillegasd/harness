@@ -1,27 +1,18 @@
 ---
 name: test-purge
-description: "Delete the tests that prove nothing, fix the flaky ones worth keeping, and show the drop in test and CI time in one pull request."
-argument-hint: "[test directory or package; none covers the whole suite]"
+description: "Kill useless unit tests, with one PR that shows before and after numbers."
 disable-model-invocation: true
 metadata:
   source: "https://x.com/theo/status/2136193767246094538"
   opencode/autoinvoke: "false"
 ---
 
-# Test purge
+The tests in this repo are slow, flaky and full of junk. I want a purge. I bet half of them could go and nobody would notice.
 
-Assume half the tests could go and nobody would notice, then find out which half. A test stays when it can catch a mistake.
+Get a baseline first: total test time, CI wall time and how often CI fails for no good reason. Run the full suite 10 times to catch the flakes.
 
-Scope: $ARGUMENTS. With none, the whole suite.
+After that, I want you to hunt through all the CI failures we've had in real PRs and my own agent use locally over the last 30 days. Find tests that actually caught mistakes or prevented regressions. Flag those as "good tests"
 
-## Steps
+Then use a workflow with a swarm of small, cheap agents to mark remaining tests as keep, trim or delete. Delete tests that can't fail, repeat what the types already prove, test the framework instead of our code or check that a removed feature is still gone (yes those really exist).
 
-1. **Baseline.** Run the full suite 10 times on one commit, and record the total time, the time per test, and every test whose result changed between runs. From CI, take the wall time and how often a run failed and then passed on the same commit. Done when all four numbers are recorded with the commit and the commands.
-2. **Find the good tests.** Go through the last 30 days of CI failures on real pull requests, and local test failures in agent sessions in this repository. A test that failed on a mistake that was then fixed is a **good test**, and it stays. Cite each session by path and never quote it. Say so when the history covers less than 30 days.
-3. **Mark the rest.** Launch `reader` subagents through `delegation` at the `fast` tier, each with a few files and the code they test. Every test gets keep, trim or delete, with a reason. Delete a test that cannot fail, repeats what the types prove, tests the framework in place of our code, repeats another test, or checks that a removed feature is still gone. Done when every test has a mark.
-4. **Challenge the cuts.** Read each delete, and each assertion a trim removes, yourself. When it is the only check of a behavior that matters, break that behavior in a scratch worktree: if the check fails, keep it. Tests of auth, money, migrations, data deletion and security always get this check.
-5. **Cut.** Apply the marks, with the helpers, fixtures and snapshots only the deleted tests used. Fix a flaky good test at its cause, never with a retry. Run the suite 10 times again.
-6. **Open the pull request and check CI.** Open one pull request through `open-pr`, so its CI runs. Compare CI wall time on the pull request with the baseline. When it did not drop, find the job or step that holds it up and fix that in the same pull request. Done when wall time dropped, or the reply shows what holds it and why it stays.
-7. **Report the numbers.** Refresh that pull request with the before and after of test count, suite time, CI wall time and flaky tests, and the deletions grouped by reason.
-
-**Reply:** the before and after numbers, the deletions by reason, the good tests found, and any deletion you were unsure about.
+Don't come back until you have one PR with before and after numbers. If CI wall time didn't drop, find out what's holding it up and fix that too.
