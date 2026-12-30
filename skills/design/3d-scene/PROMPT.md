@@ -1,9 +1,11 @@
-# Prompt for a 3D scene
+# Prompts for a 3D scene
 
 Fill the brackets, keep the order, and write it in English.
 
+## First drawing
+
 ```
-Generate <n> illustration(s) with your image generation tool for <product, one line: what it does and for whom>. Do not edit any repository file, do not commit, and launch no subagents. Your image tool may save outside the output folder: that is fine, copy the finals there.
+Generate <n> illustration(s) with your image generation tool for <product, one line: what it does and for whom>. Do not edit any repository file, do not commit, and launch no subagents. Your image tool may save outside the output folder, such as in ~/.codex/generated_images: that is fine, copy the finals there.
 Output folder (create it): <absolute path>
 Reference: <absolute path of the earlier scene, or remove this line>. Keep its character, objects, palette, light and render style; change only what is listed below.
 
@@ -11,10 +13,20 @@ Style: soft, polished 3D render, rounded toy-like shapes, matte plastic and clay
 
 <file name>, <ratio and orientation, native tool size such as 1024x1536>. <Setting> seen straight on, almost no perspective. <Character: role, clothing, crop, position in the frame> <does the action> toward <the hero object>, at <position>, about <n>% of the image height, with correct anatomy: <list its real parts and the state each instrument shows>. <Two smaller objects>, whole and apart from each other, each with clear wall above it for a small HTML label. The top <n>% of the image is plain wall, empty, for a heading set in HTML.
 
-Look at each result yourself and regenerate (at most 3 tries per image) if there is writing, a malformed hand, a wrong part, an object cut by the frame, or no free space at the top. Do not upscale: deliver the size the tool returns. Reply with the final paths, their pixel sizes, the position in percent (x, y) of the top centre of each object, and any remaining defect.
+Look at each result yourself and, at most twice per image, edit it with a named change if there is writing, a malformed hand, a wrong part, an object cut by the frame, or no free space at the top. Do not upscale: deliver the size the tool returns. Reply with the final paths, their pixel sizes, the position in percent (x, y) of the top centre of each object, and any remaining defect.
 ```
 
-Notes from use:
+## Edit
+
+```
+Edit one illustration with your image generation tool. Do not edit any repository file, do not commit, and launch no subagents. Your image tool may save outside the output folder, such as in ~/.codex/generated_images: that is fine, copy the final there.
+Output folder: <absolute path>
+Input image: <absolute path>. Pass it to the image tool. Keep its character, objects, palette, light and render style; change only this:
+1. <named change, with the object, its position and the state it must show>
+No text, letters, numbers or logos anywhere. Look at the result at full size and zoom into each changed part. Do not upscale. Reply with the final path, its pixel size, the position in percent (x, y) of the top centre of each object, and any remaining defect.
+```
+
+## Notes from use
 
 - "Seen straight on, almost no perspective" is what lets flat HTML labels sit in the scene.
 - Naming the instrument's state matters: left open, the first extinguishers came back with their gauge needles between yellow and red.
